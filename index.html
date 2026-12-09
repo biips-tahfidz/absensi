@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bina Ilmu Blora - E-Absensi</title>
+  <!-- Library Pindai QR Code Standar -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <!-- Face-API.js untuk Fitur Deteksi dan Login Pengenalan Wajah -->
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+  <!-- Google Fonts untuk Tampilan Premium -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f5132;        /* Hijau Zamrud Khas Tahfidz */
+      --primary-light: #d1e7dd;  /* Hijau Muda Lembut */
+      --accent: #e5a93b;         /* Emas Hangat Premium */
+      --bg: #f4f7f5;             /* Abu-abu Hijau Sangat Terang */
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --white: #ffffff;
+      --success: #198754;
+      --danger: #dc3545;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 16px;
+    }
+
+    /* Header Aplikasi */
+    .header-app {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .logo-container {
+      width: 90px;
+      height: 90px;
+      background: var(--white);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px auto;
+      box-shadow: 0 8px 16px rgba(15, 81, 50, 0.08);
+      border: 3px solid var(--accent);
+    }
+    .logo-container img {
+      width: 70px;
+      height: 70px;
+      object-fit: contain;
+    }
+    .header-app h1 {
+      font-size: 22px;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .header-app p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Main Container (Layout Multi-Tab Terpadu) */
+    .main-wrapper {
+      width: 100%;
+      max-width: 480px;
+      background: var(--white);
+      border-radius: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+      border: 1px solid rgba(15, 81, 50, 0.06);
+      overflow: hidden;
+    }
+
+    /* Tab Switcher */
+    .tab-navigation {
+      display: flex;
+      background: #f8faf9;
+      border-bottom: 1px solid #edf2f0;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 14px 8px;
+      border: none;
+      background: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      background: var(--white);
+      border-bottom: 3px solid var(--accent);
+    }
+
+    /* Konten Tab */
+    .tab-content {
+      padding: 24px;
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Area Kamera / Scanner */
+    #reader {
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px dashed var(--primary-light) !important;
+      background: #fafafa;
+    }
+    #status-scanner {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      text-align: center;
+      font-weight: 500;
+      display: none;
+    }
+    .status-loading { background: #e0f2fe; color: #0369a1; }
+    .status-success { background: var(--primary-light); color: var(--primary); }
+    .status-error { background: #fee2e2; color: #b91c1c; }
+
+    /* Form Login Multi-Role */
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #dcdfdc;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 81, 50, 0.1);
+    }
+    .btn-login {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 8px;
+    }
+    .btn-login:hover {
+      background: #0b3d26;
+    }
+
+    /* Tabel Riwayat Absen Ringkas */
+    .history-section {
+      margin-top: 20px;
+    }
+    .history-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #f8faf8;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      border-left: 3px solid var(--accent);
+    }
+    .history-time {
+      font-weight: 600;
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header Sekolah (White-label) -->
+  <div class="header-app">
+    <div class="logo-container">
+      <img id="appSchoolLogo" src="binailmu.png" alt="Logo Sekolah" onerror="this.src='binailmu.png'">
+    </div>
+    <h1 id="appSchoolTitle">Bina Ilmu Blora - E-Absensi</h1>
+    <p>Silakan scan wajah, scan kartu QR Code, atau masuk ke portal</p>
+  </div>
+
+  <!-- Wrapper Utama -->
+  <div class="main-wrapper">
+    <!-- Bar Kontrol Opsi Sesi Kedatangan & Kepulangan -->
+    <div id="containerOpsiSesi" style="padding: 10px 16px; background: #f0fdf4; border-bottom: 1px solid #dcfce7; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--primary); cursor: pointer; margin: 0; user-select: none;">
+          <input type="checkbox" id="toggleAktifSesi" onchange="toggleFiturSesi(this.checked)" style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer;">
+          <span>Aktifkan Absensi Kedatangan & Kepulangan</span>
+        </label>
+        <span id="labelJamOperasional" style="font-size: 11px; font-weight: 500; color: #4b5563; display: none;">(Masuk 07:00 | Pulang 14:00)</span>
+      </div>
+      <div id="wrapperTombolSesi" style="display: none; gap: 4px; background: #e2e8f0; padding: 3px; border-radius: 8px;">
+        <button type="button" id="btnModeKedatangan" onclick="setModeAbsen('Kedatangan')" style="border: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--primary); color: white; transition: all 0.2s;">
+          ☀️ Kedatangan
+        </button>
+        <button type="button" id="btnModeKepulangan" onclick="setModeAbsen('Kepulangan')" style="border: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; transition: all 0.2s;">
+          🌙 Kepulangan
+        </button>
+      </div>
+    </div>
+
+    <!-- Menu Pindah Tab -->
+    <div class="tab-navigation">
+      <button class="tab-btn active" onclick="switchTab('face-tab', this)">👤 Face Absensi</button>
+      <button class="tab-btn" onclick="switchTab('scan-tab', this)">📷 Scan QR Kartu</button>
+      <button class="tab-btn" onclick="switchTab('login-tab', this)">🔑 PIN Login</button>
+    </div>
+
+    <!-- TAB 1: ABSENSI LANGSUNG BERBASIS FACE RECOGNITION -->
+    <div id="face-tab" class="tab-content active">
+      <div style="text-align: center; margin-bottom: 12px;">
+        <h3 style="font-size: 16px; color: var(--primary);">Absensi Wajah Langsung</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Posisikan wajah menghadap kamera untuk absensi otomatis.</p>
+      </div>
+
+      <!-- Kotak Sambutan Khusus Ahlan Wa Sahlan -->
+      <div id="bannerSambutanWajah" style="display: none; margin-bottom: 12px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; padding: 12px 14px; text-align: center;">
+        <div style="font-size: 18px; font-weight: 800; color: #065f46;">✨ Ahlan wa sahlan! ✨</div>
+        <div id="teksSambutanWajah" style="font-size: 14px; font-weight: 600; color: #047857; margin-top: 4px;">Selamat datang</div>
+      </div>
+
+      <div style="position: relative; width: 100%; max-width: 340px; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #000; border: 2px solid var(--accent);">
+        <video id="faceVideo" autoplay playsinline muted style="width: 100%; height: 260px; object-fit: cover; display: block;"></video>
+        <canvas id="faceOverlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
+      </div>
+
+      <div id="status-face" style="margin-top: 14px; padding: 12px; border-radius: 12px; font-size: 13px; text-align: center; font-weight: 600;" class="status-loading">
+        Mengaktifkan kamera & sensor wajah...
+      </div>
+
+      <div style="display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+        <button type="button" onclick="startFaceRecognition()" class="btn-action" style="background: var(--primary); color: white; padding: 8px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px;">
+          🔄 Pindai Ulang
+        </button>
+        <button type="button" id="btnToggleLoginFace" onclick="toggleModeFaceLogin()" class="btn-action" style="background: #e2e8f0; color: #1e293b; padding: 8px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px;">
+          ⚙️ Beralih: Login Dashboard
+        </button>
+      </div>
+
+      <!-- Riwayat Singkat Absensi Wajah -->
+      <div class="history-section">
+        <div class="history-title">Aktivitas Presensi Wajah Sesi Ini</div>
+        <div id="history-face-list">
+          <p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 10px;">Belum ada siswa/guru yang absen lewat wajah.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: AREA LANGSUNG SCAN QR CODE KARTU -->
+    <div id="scan-tab" class="tab-content">
+      <div id="reader"></div>
+
+      <!-- Kotak Sambutan QR Code -->
+      <div id="bannerSambutanQR" style="display: none; margin-top: 12px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; padding: 12px 14px; text-align: center;">
+        <div style="font-size: 18px; font-weight: 800; color: #065f46;">✨ Ahlan wa sahlan! ✨</div>
+        <div id="teksSambutanQR" style="font-size: 14px; font-weight: 600; color: #047857; margin-top: 4px;">Selamat datang</div>
+      </div>
+
+      <div id="status-scanner"></div>
+
+      <!-- Riwayat Scan Singkat Sesi Ini -->
+      <div class="history-section">
+        <div class="history-title">Aktivitas Scan QR Terbaru</div>
+        <div id="history-list">
+          <p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 10px;">Belum ada antrean absensi kartu.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: PORTAL LOGIN MULTI-ROLE -->
+    <div id="login-tab" class="tab-content">
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="role">Hak Akses / Jabatan</label>
+          <select id="role" required>
+            <option value="Kepala Sekolah">Kepala Sekolah</option>
+            <option value="Guru">Guru / Staf</option>
+            <option value="Orang Tua">Orang Tua Murid</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="username">Email Pengguna</label>
+          <input type="text" id="username" placeholder="Masukkan email Anda" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Nomor PIN yang sudah diberikan</label>
+          <input type="password" id="password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn-login">Masuk ke Dashboard</button>
+      </form>
+      <div id="status-login" style="margin-top:12px; text-align:center; font-size:13px;"></div>
+    </div>
+  </div>
+
+<script>
+  // URL BACKEND PYTHON FASTAPI DI VERCEL
+  const API_BASE_URL = "https://absensi-dqwa.vercel.app";
+
+  let html5QrcodeScanner;
+  let canScan = true;
+
+  // Konfigurasi Jam Operasional & Mode Absen
+  let modeAbsenAktif = "Kedatangan";
+  let faceModePurpose = "absen";
+
+  // State Face Recognition & Master Cache
+  let faceApiLoaded = false;
+  let faceProfiles = [];
+  let masterSiswaMap = {};
+  let masterGuruMap = {};
+  let faceVideoStream = null;
+  let faceDetectInterval = null;
+  let isFaceCooldown = false;
+
+  // Teks sambutan TTS audio
+  function bicaraSambutan(teks) {
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(teks);
+        utter.lang = 'id-ID';
+        utter.rate = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch(e) {}
+    }
+  }
+
+  function getTodayString() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getRiwayatPresensiLokal() {
+    try {
+      const raw = localStorage.getItem('presensi_hari_ini_' + getTodayString());
+      return raw ? JSON.parse(raw) : {};
+    } catch(e) {
+      return {};
+    }
+  }
+
+  function catatPresensiLokal(idKey, modeAbsen) {
+    try {
+      const records = getRiwayatPresensiLokal();
+      const cleanKey = (idKey || "").toString().toLowerCase().trim();
+      if (!records[cleanKey]) records[cleanKey] = [];
+      if (!records[cleanKey].includes(modeAbsen)) {
+        records[cleanKey].push(modeAbsen);
+      }
+      localStorage.setItem('presensi_hari_ini_' + getTodayString(), JSON.stringify(records));
+    } catch(e) {}
+  }
+
+  function cekStatusPresensiLokal(idKey) {
+    const records = getRiwayatPresensiLokal();
+    const cleanKey = (idKey || "").toString().toLowerCase().trim();
+    const listSesi = records[cleanKey] || [];
+
+    if (!isFiturSesiAktif) {
+      if (listSesi.length > 0) {
+        return {
+          sudahAbsen: true,
+          pesan: "Anda sudah melakukan absensi hari ini, silakan absensi besok."
+        };
+      }
+    } else {
+      if (modeAbsenAktif === 'Kedatangan') {
+        if (listSesi.includes('Kedatangan')) {
+          return {
+            sudahAbsen: true,
+            pesan: "Anda sudah melakukan absensi kedatangan, silakan absensi nanti setelah kepulangan."
+          };
+        }
+      } else if (modeAbsenAktif === 'Kepulangan') {
+        if (listSesi.includes('Kepulangan')) {
+          return {
+            sudahAbsen: true,
+            pesan: "Anda sudah melakukan absensi kepulangan, silakan absensi besok."
+          };
+        }
+      }
+    }
+    return { sudahAbsen: false };
+  }
+
+  let isFiturSesiAktif = false;
+
+  function toggleFiturSesi(aktif) {
+    isFiturSesiAktif = aktif;
+    localStorage.setItem('app_fitur_sesi_aktif', aktif ? 'true' : 'false');
+
+    const wrapperTombol = document.getElementById('wrapperTombolSesi');
+    const labelJam = document.getElementById('labelJamOperasional');
+    const chk = document.getElementById('toggleAktifSesi');
+    if (chk) chk.checked = aktif;
+
+    if (aktif) {
+      if (wrapperTombol) wrapperTombol.style.display = 'flex';
+      if (labelJam) labelJam.style.display = 'inline';
+      evaluasiJamOperasionalOtomatis();
+    } else {
+      if (wrapperTombol) wrapperTombol.style.display = 'none';
+      if (labelJam) labelJam.style.display = 'none';
+      modeAbsenAktif = 'Kedatangan';
+    }
+  }
+
+  function setModeAbsen(mode) {
+    modeAbsenAktif = mode;
+    const btnMasuk = document.getElementById('btnModeKedatangan');
+    const btnPulang = document.getElementById('btnModeKepulangan');
+
+    if (btnMasuk && btnPulang) {
+      if (mode === 'Kedatangan') {
+        btnMasuk.style.background = 'var(--primary)';
+        btnMasuk.style.color = 'white';
+        btnPulang.style.background = 'transparent';
+        btnPulang.style.color = '#475569';
+      } else {
+        btnPulang.style.background = '#0284c7';
+        btnPulang.style.color = 'white';
+        btnMasuk.style.background = 'transparent';
+        btnMasuk.style.color = '#475569';
+      }
+    }
+  }
+
+  function evaluasiJamOperasionalOtomatis() {
+    const jamMasukStr = localStorage.getItem('app_jam_masuk') || '07:00';
+    const jamPulangStr = localStorage.getItem('app_jam_pulang') || '14:00';
+    const labelJam = document.getElementById('labelJamOperasional');
+    if (labelJam) labelJam.textContent = `(Masuk ${jamMasukStr} | Pulang ${jamPulangStr})`;
+
+    const now = new Date();
+    const curMinutes = now.getHours() * 60 + now.getMinutes();
+
+    const pParts = jamPulangStr.split(':').map(Number);
+    const pulangMinutes = (pParts[0] || 14) * 60 + (pParts[1] || 0);
+
+    if (curMinutes >= pulangMinutes) {
+      setModeAbsen('Kepulangan');
+    } else {
+      setModeAbsen('Kedatangan');
+    }
+  }
+
+  function toggleModeFaceLogin() {
+    const btn = document.getElementById('btnToggleLoginFace');
+    if (faceModePurpose === 'absen') {
+      faceModePurpose = 'login';
+      btn.textContent = '⚙️ Beralih: Absensi Langsung';
+      btn.style.background = 'var(--accent)';
+      btn.style.color = 'white';
+      document.querySelector('#face-tab h3').textContent = 'Login Pengenalan Wajah';
+    } else {
+      faceModePurpose = 'absen';
+      btn.textContent = '⚙️ Beralih: Login Dashboard';
+      btn.style.background = '#e2e8f0';
+      btn.style.color = '#1e293b';
+      document.querySelector('#face-tab h3').textContent = 'Absensi Wajah Langsung';
+    }
+    startFaceRecognition();
+  }
+
+  function switchTab(tabId, btnEl) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+    document.getElementById(tabId).classList.add('active');
+    if (btnEl) btnEl.classList.add('active');
+
+    if (tabId === 'scan-tab') {
+      stopFaceCamera();
+      startCamera();
+    } else if (tabId === 'face-tab') {
+      if (html5QrcodeScanner) { try { html5QrcodeScanner.stop(); } catch(e){} }
+      startFaceRecognition();
+    } else {
+      if (html5QrcodeScanner) { try { html5QrcodeScanner.stop(); } catch(e){} }
+      stopFaceCamera();
+    }
+  }
+
+  function startCamera() {
+    html5QrcodeScanner = new Html5Qrcode("reader");
+    html5QrcodeScanner.start(
+      { facingMode: "environment" },
+      { fps: 12, qrbox: { width: 260, height: 260 } },
+      onScanSuccess
+    ).catch(err => {
+      document.getElementById("reader").innerHTML = `<p style="color:var(--danger); text-align:center; padding:20px; font-size:13px;">Gagal mengakses kamera. Mohon setujui izin kamera pada browser HTTPS Anda.</p>`;
+    });
+  }
+
+  // Fungsi Ketika QR Code Berhasil Terbaca Kamera -> POST ke /api/scan
+  function onScanSuccess(decodedText) {
+    if (!canScan) return;
+    canScan = false;
+
+    const statusCek = cekStatusPresensiLokal(decodedText);
+    if (statusCek.sudahAbsen) {
+      setScanStatus("⚠️ " + statusCek.pesan, "status-error");
+      bicaraSambutan(statusCek.pesan);
+      setTimeout(() => {
+        canScan = true;
+        setScanStatus("", "");
+      }, 4000);
+      return;
+    }
+
+    setScanStatus("Mencocokkan data kartu...", "status-loading");
+
+    prosesPencatatanPresensi({
+      barcodeId: decodedText,
+      idTerkait: "",
+      nama: "",
+      role: "",
+      metode: "Scanner QR Code"
+    }).then(res => {
+      if (res.ok) {
+        catatPresensiLokal(decodedText, modeAbsenAktif);
+        if (res.nama) catatPresensiLokal(res.nama, modeAbsenAktif);
+
+        const banner = document.getElementById("bannerSambutanQR");
+        const teks = document.getElementById("teksSambutanQR");
+        if (banner && teks) {
+          teks.innerHTML = `${res.sambutan}! <strong>${res.msg}</strong>`;
+          banner.style.display = "block";
+          setTimeout(() => { banner.style.display = "none"; }, 4000);
+        }
+
+        bicaraSambutan(`Ahlan wa sahlan ${res.nama || ''}, absensi ${modeAbsenAktif} berhasil`);
+        setScanStatus("✅ " + res.msg, "status-success");
+        pushToHistory(res.nama || decodedText, res.detail || modeAbsenAktif);
+      } else {
+        setScanStatus("❌ " + res.msg, "status-error");
+      }
+      setTimeout(() => {
+        canScan = true;
+        setScanStatus("", "");
+      }, 3500);
+    }).catch(err => {
+      setScanStatus("❌ Koneksi Gagal atau Respons Invalid", "status-error");
+      setTimeout(() => { canScan = true; }, 3500);
+    });
+  }
+
+  // Pencatatan Presensi Terpadu ke FastAPI Vercel (/api/scan atau manual fallback)
+  async function prosesPencatatanPresensi(user) {
+    const tglHariIni = getTodayString();
+
+    try {
+      // 1. Cari barcode_id jika datang dari Face Recognition menggunakan id_terkait
+      let barcodeToScan = (user.barcodeId || "").trim();
+      if (!barcodeToScan && user.idTerkait) {
+        const idKey = user.idTerkait.trim();
+        if (masterSiswaMap[idKey]) {
+          barcodeToScan = masterSiswaMap[idKey].barcode_id;
+        } else if (masterGuruMap[idKey]) {
+          barcodeToScan = masterGuruMap[idKey].barcode_id;
+        }
+      }
+
+      // 2. Jika punya barcode_id (SIS-... atau GRU-...), kirim ke /api/scan beserta tipe_absen
+      if (barcodeToScan) {
+        const resp = await fetch(`${API_BASE_URL}/api/scan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            barcode_id: barcodeToScan,
+            diinput_oleh: `${user.metode} (${modeAbsenAktif})`,
+            tipe_absen: modeAbsenAktif
+          })
+        });
+        const res = await resp.json();
+
+        if (!resp.ok) {
+          return { ok: false, msg: res.detail || "Barcode tidak ditemukan" };
+        }
+
+        if (res.status === "success") {
+          const namaObj = res.data ? res.data.nama : (user.nama || barcodeToScan);
+          const detailObj = res.data ? (res.data.kelas || res.data.jabatan || res.tipe) : "";
+          return {
+            ok: true,
+            nama: namaObj,
+            detail: detailObj,
+            jam: res.jam,
+            msg: res.message,
+            sambutan: `Ahlan wa sahlan ${namaObj}`
+          };
+        } else if (res.status === "warning") {
+          return { ok: false, msg: res.message };
+        }
+      }
+
+      // 3. Fallback jika Face Recognition belum terhubung barcode_id -> simpan manual berdasarkan idTerkait
+      const idTerkait = (user.idTerkait || "").trim();
+      if (masterGuruMap[idTerkait]) {
+        const g = masterGuruMap[idTerkait];
+        const respG = await fetch(`${API_BASE_URL}/api/absensi/guru/manual`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tanggal: tglHariIni,
+            id_guru: g.id_guru,
+            nama: g.nama,
+            jabatan: g.jabatan,
+            status: "Masuk",
+            diinput_oleh: user.metode,
+            keterangan: modeAbsenAktif
+          })
+        });
+        const resG = await respG.json();
+        if (respG.ok && resG.status === "success") {
+          return {
+            ok: true,
+            nama: g.nama,
+            detail: g.jabatan,
+            msg: resG.message,
+            sambutan: `Ahlan wa sahlan ${g.nama}`
+          };
+        }
+      } else if (masterSiswaMap[idTerkait]) {
+        const s = masterSiswaMap[idTerkait];
+        const respS = await fetch(`${API_BASE_URL}/api/absensi/siswa/manual`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tanggal: tglHariIni,
+            diinput_oleh: user.metode,
+            items: [{
+              id_siswa: s.id_siswa,
+              nama: s.nama,
+              kelas: s.kelas,
+              status: "H",
+              keterangan: modeAbsenAktif
+            }]
+          })
+        });
+        const resS = await respS.json();
+        if (respS.ok && resS.status === "success") {
+          return {
+            ok: true,
+            nama: s.nama,
+            detail: s.kelas,
+            msg: resS.message,
+            sambutan: `Ahlan wa sahlan ${s.nama}`
+          };
+        }
+      }
+
+      return { ok: false, msg: "Data siswa/guru untuk akun wajah ini belum terhubung di database." };
+    } catch (err) {
+      return { ok: false, msg: "Kendala koneksi: " + err.message };
+    }
+  }
+
+  function setScanStatus(msg, className) {
+    const el = document.getElementById("status-scanner");
+    if(!msg) { el.style.display = "none"; return; }
+    el.className = "";
+    el.classList.add(className);
+    el.innerText = msg;
+    el.style.display = "block";
+  }
+
+  function pushToHistory(idText, detailInfo) {
+    const list = document.getElementById("history-list");
+    if(list.innerHTML.includes("Belum ada antrean")) list.innerHTML = "";
+
+    const t = new Date();
+    const waktu = String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0') + ':' + String(t.getSeconds()).padStart(2,'0');
+
+    const item = document.createElement("div");
+    item.className = "history-item";
+    item.innerHTML = `<span><strong>${idText}</strong> <small style="color:#64748b;">(${detailInfo || modeAbsenAktif})</small></span> <span class="history-time">${waktu} WIB</span>`;
+    list.prepend(item);
+  }
+
+  function pushToFaceHistory(nama, info) {
+    const list = document.getElementById("history-face-list");
+    if(list.innerHTML.includes("Belum ada")) list.innerHTML = "";
+
+    const t = new Date();
+    const waktu = String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0') + ':' + String(t.getSeconds()).padStart(2,'0');
+
+    const item = document.createElement("div");
+    item.className = "history-item";
+    item.innerHTML = `<span><strong>${nama}</strong> <small style="color:#64748b;">(${info})</small></span> <span class="history-time">${waktu} WIB</span>`;
+    list.prepend(item);
+  }
+
+  // ==========================================
+  // LOGIKA PORTAL LOGIN KE /api/login
+  // ==========================================
+  function handleLogin(e) {
+    e.preventDefault();
+    const selectedRole = document.getElementById("role").value;
+    const emailInput = document.getElementById("username").value.trim();
+    const pinInput = document.getElementById("password").value.trim();
+    const statusEl = document.getElementById("status-login");
+
+    statusEl.style.color = "var(--primary)";
+    statusEl.innerText = "Memverifikasi akun...";
+
+    fetch(`${API_BASE_URL}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: emailInput, pin: pinInput })
+    })
+    .then(async response => {
+      const res = await response.json();
+      if (!response.ok) {
+        throw new Error(res.detail || "Email atau PIN tidak sesuai");
+      }
+      return res;
+    })
+    .then(res => {
+      if (res.status === "success" && Array.isArray(res.users) && res.users.length > 0) {
+        const normalizeRole = r => (r || "").toLowerCase().replace(/\s+/g, "");
+        const matchedUser = res.users.find(u => normalizeRole(u.role) === normalizeRole(selectedRole)) || res.users[0];
+
+        statusEl.style.color = "var(--success)";
+        statusEl.innerText = `Login Berhasil (${matchedUser.nama})! Mengalihkan halaman...`;
+
+        localStorage.setItem('auth_token', 'SESSION_' + Date.now());
+        localStorage.setItem('user_email', matchedUser.email);
+        localStorage.setItem('user_nama', matchedUser.nama);
+        localStorage.setItem('user_role', matchedUser.role);
+        localStorage.setItem('id_terkait', matchedUser.id_terkait || '');
+        if (matchedUser.foto) {
+          localStorage.setItem('user_foto', matchedUser.foto);
+        }
+
+        setTimeout(() => {
+          redirectByRole(matchedUser.role);
+        }, 900);
+      } else {
+        statusEl.style.color = "var(--danger)";
+        statusEl.innerText = "Gagal login: Data pengguna tidak ditemukan.";
+      }
+    })
+    .catch(err => {
+      statusEl.style.color = "var(--danger)";
+      statusEl.innerText = "Gagal login: " + err.message;
+      console.error(err);
+    });
+  }
+
+  function redirectByRole(role) {
+    const r = (role || "").toLowerCase().replace(/\s+/g, "");
+    if (r === 'kepalasekolah') {
+      window.location.href = 'dashboard-kepsek.html';
+    } else if (r === 'guru') {
+      window.location.href = 'dashboard-guru.html';
+    } else if (r === 'orangtua') {
+      window.location.href = 'dashboard-orangtua.html';
+    } else {
+      window.location.href = 'dashboard-kepsek.html';
+    }
+  }
+
+  // ==========================================
+  // FITUR FACE RECOGNITION KE /api/users/faces & /api/master
+  // ==========================================
+  async function initFaceAPI() {
+    try {
+      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+      await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+      await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+      await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+      faceApiLoaded = true;
+    } catch(err) {
+      console.warn("Gagal inisialisasi Face-API:", err);
+    }
+  }
+
+  async function loadMasterAndFaces() {
+    try {
+      const [masterResp, facesResp] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/master`),
+        fetch(`${API_BASE_URL}/api/users/faces`)
+      ]);
+
+      const masterRes = await masterResp.json();
+      if (masterRes.status === "success") {
+        (masterRes.siswa || []).forEach(s => { masterSiswaMap[s.id_siswa] = s; });
+        (masterRes.guru || []).forEach(g => { masterGuruMap[g.id_guru] = g; });
+      }
+
+      const facesRes = await facesResp.json();
+      if (facesRes.status === "success" && Array.isArray(facesRes.data)) {
+        faceProfiles = facesRes.data.map(u => {
+          let desc = u.face_descriptor;
+          if (typeof desc === "string") {
+            try { desc = JSON.parse(desc); } catch(e) { desc = null; }
+          }
+          return {
+            id: u.id,
+            email: u.email,
+            nama: u.nama,
+            role: u.role,
+            idTerkait: u.id_terkait,
+            faceDescriptor: desc
+          };
+        });
+      }
+    } catch(err) {
+      console.warn("Gagal memuat data master/wajah:", err);
+    }
+  }
+
+  async function startFaceRecognition() {
+    isFaceCooldown = false;
+    const statusEl = document.getElementById("status-face");
+    statusEl.className = "status-loading";
+    statusEl.style.display = "block";
+    statusEl.innerText = "Mempersiapkan sensor pengenalan wajah...";
+
+    if (!faceApiLoaded) {
+      await initFaceAPI();
+    }
+    if (faceProfiles.length === 0) {
+      await loadMasterAndFaces();
+    }
+
+    const video = document.getElementById("faceVideo");
+    try {
+      if (faceVideoStream) {
+        stopFaceCamera();
+      }
+      faceVideoStream = await navigator.mediaDevices.getUserMedia({ video: { width: 340, height: 260 } });
+      video.srcObject = faceVideoStream;
+
+      video.onloadedmetadata = () => {
+        statusEl.innerText = faceModePurpose === 'login'
+          ? "Silakan hadap kamera untuk verifikasi login..."
+          : `Silakan hadap kamera untuk Absensi ${modeAbsenAktif} langsung...`;
+        jalankanPendeteksianWajah();
+      };
+    } catch(err) {
+      statusEl.className = "status-error";
+      statusEl.innerText = "Gagal mengakses kamera: " + err.message;
+    }
+  }
+
+  function jalankanPendeteksianWajah() {
+    const video = document.getElementById("faceVideo");
+    const statusEl = document.getElementById("status-face");
+
+    if (faceDetectInterval) clearInterval(faceDetectInterval);
+
+    const labeledDescriptors = [];
+    faceProfiles.forEach(p => {
+      if (p.faceDescriptor && Array.isArray(p.faceDescriptor) && p.faceDescriptor.length === 128) {
+        labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(
+          JSON.stringify({
+            id: p.id,
+            email: p.email,
+            nama: p.nama,
+            role: p.role,
+            idTerkait: p.idTerkait
+          }),
+          [new Float32Array(p.faceDescriptor)]
+        ));
+      }
+    });
+
+    let faceMatcher = null;
+    if (labeledDescriptors.length > 0) {
+      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
+    }
+
+    faceDetectInterval = setInterval(async () => {
+      if (isFaceCooldown || !video.srcObject) return;
+
+      try {
+        const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (detection) {
+          if (!faceMatcher) {
+            statusEl.className = "status-error";
+            statusEl.innerText = "Wajah terdeteksi, namun belum ada profil wajah terdaftar di sistem. Daftarkan di Manajemen User.";
+            return;
+          }
+
+          const match = faceMatcher.findBestMatch(detection.descriptor);
+          if (match.label !== 'unknown') {
+            const userData = JSON.parse(match.label);
+            isFaceCooldown = true;
+
+            // 1. JIKA MODE LOGIN PORTAL
+            if (faceModePurpose === 'login') {
+              stopFaceCamera();
+              statusEl.className = "status-success";
+              statusEl.innerHTML = `✅ Wajah Dikenali: <strong>${userData.nama}</strong> (${userData.role})<br>Mengalihkan ke dashboard...`;
+
+              localStorage.setItem('auth_token', 'FACE_' + Date.now());
+              localStorage.setItem('user_email', userData.email || '');
+              localStorage.setItem('user_nama', userData.nama);
+              localStorage.setItem('user_role', userData.role);
+              localStorage.setItem('id_terkait', userData.idTerkait || '');
+
+              setTimeout(() => {
+                redirectByRole(userData.role);
+              }, 1200);
+              return;
+            }
+
+            // 2. JIKA MODE ABSENSI HARIAN LANGSUNG
+            const cekKey = userData.idTerkait || userData.nama;
+            const statusCek = cekStatusPresensiLokal(cekKey);
+            if (statusCek && statusCek.sudahAbsen) {
+              const banner = document.getElementById("bannerSambutanWajah");
+              if (banner) banner.style.display = "none";
+              statusEl.className = "status-error";
+              statusEl.innerHTML = `⚠️ <strong>${userData.nama}</strong>: ${statusCek.pesan}`;
+              bicaraSambutan(statusCek.pesan);
+
+              setTimeout(() => {
+                isFaceCooldown = false;
+                statusEl.className = "status-loading";
+                statusEl.innerText = `Silakan hadap kamera untuk Absensi ${modeAbsenAktif} langsung...`;
+              }, 4000);
+              return;
+            }
+
+            statusEl.className = "status-loading";
+            statusEl.innerHTML = `Mencatat Absensi ${modeAbsenAktif} untuk <strong>${userData.nama}</strong>...`;
+
+            prosesPencatatanPresensi({
+              barcodeId: "",
+              idTerkait: userData.idTerkait,
+              nama: userData.nama,
+              role: userData.role,
+              metode: "Face Recognition"
+            }).then(res => {
+              const banner = document.getElementById("bannerSambutanWajah");
+              const teks = document.getElementById("teksSambutanWajah");
+
+              if (res.ok) {
+                catatPresensiLokal(cekKey, modeAbsenAktif);
+                catatPresensiLokal(userData.nama, modeAbsenAktif);
+
+                if (banner && teks) {
+                  teks.innerHTML = `${res.sambutan}!<br><strong>${res.msg}</strong>`;
+                  banner.style.display = "block";
+                }
+
+                bicaraSambutan(`Ahlan wa sahlan ${userData.nama}, absensi ${modeAbsenAktif} berhasil`);
+
+                statusEl.className = "status-success";
+                statusEl.innerHTML = `✅ <strong>${userData.nama}</strong> (${res.detail || userData.role}) - Absensi ${modeAbsenAktif} Berhasil Dicatat!`;
+                pushToFaceHistory(userData.nama, `${modeAbsenAktif} • ${res.detail || userData.role}`);
+              } else {
+                if (banner) banner.style.display = "none";
+                statusEl.className = "status-error";
+                statusEl.innerHTML = `⚠️ ${res.msg || 'Gagal menyimpan absensi'}`;
+              }
+
+              setTimeout(() => {
+                if (banner) banner.style.display = "none";
+                isFaceCooldown = false;
+                statusEl.className = "status-loading";
+                statusEl.innerText = `Silakan hadap kamera untuk Absensi ${modeAbsenAktif} langsung...`;
+              }, 3500);
+            }).catch(err => {
+              statusEl.className = "status-error";
+              statusEl.innerText = "Kendala koneksi: " + err.message;
+              setTimeout(() => {
+                isFaceCooldown = false;
+                statusEl.className = "status-loading";
+                statusEl.innerText = "Mencoba kembali...";
+              }, 3500);
+            });
+
+          } else {
+            statusEl.className = "status-loading";
+            statusEl.innerText = "Wajah tidak cocok dengan profil terdaftar. Silakan hadap lurus ke kamera...";
+          }
+        } else {
+          statusEl.className = "status-loading";
+          statusEl.innerText = `Mencari wajah... Posisikan wajah ke kamera untuk Absensi ${modeAbsenAktif}.`;
+        }
+      } catch(e) {
+        console.warn("Deteksi error:", e);
+      }
+    }, 450);
+  }
+
+  function stopFaceCamera() {
+    if (faceDetectInterval) {
+      clearInterval(faceDetectInterval);
+      faceDetectInterval = null;
+    }
+    if (faceVideoStream) {
+      faceVideoStream.getTracks().forEach(t => t.stop());
+      faceVideoStream = null;
+    }
+    const video = document.getElementById("faceVideo");
+    if (video) video.srcObject = null;
+  }
+
+  async function muatBrandingSekolah() {
+    // 1. Terapkan dari cache lokal terlebih dahulu agar instan
+    const savedName = localStorage.getItem('app_school_name');
+    const savedLogo = localStorage.getItem('app_school_logo');
+    if (savedName) {
+      document.getElementById('appSchoolTitle').textContent = savedName;
+      document.title = savedName;
+    }
+    if (savedLogo) {
+      document.getElementById('appSchoolLogo').src = savedLogo;
+    }
+
+    // 2. Sinkronisasi pengaturan terbaru dari database Supabase via Vercel API
+    try {
+      const resp = await fetch(`${API_BASE_URL}/api`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "getPengaturan" })
+      });
+      const res = await resp.json();
+      if (res.ok && res.settings) {
+        if (res.settings.nama_sekolah) {
+          localStorage.setItem('app_school_name', res.settings.nama_sekolah);
+          document.getElementById('appSchoolTitle').textContent = res.settings.nama_sekolah;
+          document.title = res.settings.nama_sekolah;
+        }
+        if (res.settings.logo_sekolah) {
+          localStorage.setItem('app_school_logo', res.settings.logo_sekolah);
+          document.getElementById('appSchoolLogo').src = res.settings.logo_sekolah;
+        }
+        if (res.settings.jam_masuk) localStorage.setItem('app_jam_masuk', res.settings.jam_masuk);
+        if (res.settings.jam_pulang) localStorage.setItem('app_jam_pulang', res.settings.jam_pulang);
+        if (isFiturSesiAktif) evaluasiJamOperasionalOtomatis();
+      }
+    } catch(e) {
+      console.warn("Menggunakan cache pengaturan lokal:", e);
+    }
+  }
+
+  window.onload = async function() {
+    await muatBrandingSekolah();
+    const fiturSesiSaved = localStorage.getItem('app_fitur_sesi_aktif') === 'true';
+    toggleFiturSesi(fiturSesiSaved);
+    await initFaceAPI();
+    await loadMasterAndFaces();
+    startFaceRecognition();
+  };
+</script>
+</body>
+</html>
