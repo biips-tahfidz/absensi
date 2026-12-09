@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Kepala Sekolah - E-Absensi</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f5132;
+      --accent: #e5a93b;
+      --bg: #f4f7f5;
+      --text-main: #1e293b;
+      --white: #ffffff;
+      --danger: #dc3545;
+      --success: #198754;
+      --warning: #ffc107;
+    }
+    
+    body { 
+      font-family: 'Plus Jakarta Sans', sans-serif; 
+      background: var(--bg); 
+      color: var(--text-main); 
+      padding: 20px; 
+      margin: 0;
+    }
+    
+    .container { max-width: 950px; margin: 0 auto; }
+    
+    .header { 
+      background: var(--primary); 
+      color: white; 
+      padding: 24px; 
+      border-radius: 16px; 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      margin-bottom: 20px; 
+      border-bottom: 4px solid var(--accent); 
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .grid-stats { 
+      display: grid; 
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+      gap: 16px; 
+      margin-bottom: 24px; 
+    }
+    
+    .card-stat { 
+      background: var(--white); 
+      padding: 24px; 
+      border-radius: 12px; 
+      box-shadow: 0 4px 6px rgba(0,0,0,0.02); 
+      border-left: 4px solid var(--primary); 
+    }
+    
+    .card-stat.alert-card { border-left-color: var(--danger); }
+    .card-stat.success-card { border-left-color: var(--success); }
+    
+    .card-stat h3 { font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin: 0; }
+    .card-stat p { font-size: 32px; font-weight: 700; color: var(--primary); margin: 8px 0 0 0; }
+    .card-stat .detail-text { font-size: 12px; color: #64748b; margin-top: 4px; }
+    
+    .card {
+      background: var(--white);
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+      margin-bottom: 20px;
+    }
+
+    .filter-panel {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 15px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Panel Keterangan/Legenda Singkatan Huruf */
+    .legend-panel {
+      display: flex;
+      gap: 16px;
+      background: #f8faf9;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px dashed #cbd5e1;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+
+    label { font-size: 12px; font-weight: 600; color: #64748b; }
+    select, input[type="date"], input[type="text"], input[type="time"], button { 
+      padding: 10px 14px; 
+      border-radius: 8px; 
+      font-size: 14px; 
+      border: 1px solid #dcdfdc; 
+      font-family: inherit; 
+    }
+    
+    button { 
+      background: var(--primary); 
+      color: white; 
+      border: none; 
+      font-weight: 600; 
+      cursor: pointer; 
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button.btn-save { background: var(--success); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { padding: 12px; border-bottom: 1px solid #edf2f0; font-size: 14px; text-align: left; }
+    th { background: #f8faf9; color: var(--primary); font-weight: 600; }
+    
+    .select-status {
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-weight: 800;
+      width: 110px;
+      text-align: center;
+      font-family: inherit;
+    }
+    .status-M { background-color: #e2f0d9; color: #155724; border-color: #c3e6cb; }
+    .status-S { background-color: #fff3cd; color: #856404; border-color: #ffeeba; }
+    .status-I { background-color: #cff4fc; color: #055160; border-color: #b6effb; }
+    .status-A { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+
+    .action-panel { 
+      text-align: center; 
+      padding: 16px; 
+      background: var(--white); 
+      border-radius: 16px; 
+      box-shadow: 0 4px 6px rgba(0,0,0,0.02); 
+      display: flex; 
+      justify-content: center; 
+      gap: 12px; 
+      flex-wrap: wrap; 
+    }
+    .btn-nav { 
+      background: var(--primary); 
+      color: white; 
+      text-decoration: none; 
+      padding: 12px 24px; 
+      border-radius: 8px; 
+      font-size: 14px; 
+      font-weight: 600; 
+      display: inline-block; 
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- Header Terisi Otomatis Menggunakan localStorage & Backend -->
+    <div class="header">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <img id="headerLogoSekolah" src="binailmu.png" alt="Logo Sekolah" style="width: 54px; height: 54px; border-radius: 50%; background: white; object-fit: contain; padding: 3px; border: 2px solid var(--accent);" onerror="this.src='binailmu.png'">
+        <div>
+          <h1 id="headerNamaSekolah" style="margin: 0; font-size: 22px;">Dashboard Kepala Sekolah</h1>
+          <p style="margin: 4px 0 0 0; font-size: 14px;">Ahlan wa sahlan <strong id="namaUser">...</strong></p>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button onclick="bukaModalPengaturan()" style="background: white; color: var(--primary); border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer; display: flex; align-items: center; gap: 6px;">⚙️ Pengaturan Sekolah</button>
+        <button onclick="logout()" style="background: var(--accent); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer;">Keluar</button>
+      </div>
+    </div>
+
+    <!-- Alert Banner KBM -->
+    <div id="bannerKBM" style="display: none; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; padding: 16px; border-radius: 12px; margin-bottom: 20px; font-weight: 500; font-size: 14px; border-left: 5px solid var(--accent);">
+      📢 <span id="textBannerKBM">Memuat informasi KBM...</span>
+    </div>
+
+    <!-- 4 Blok Rangkuman Utama Presensi Hari Ini -->
+    <div class="grid-stats">
+      <div class="card-stat success-card">
+        <h3>Guru Hadir</h3>
+        <p id="guruHadir">🔄</p>
+        <div class="detail-text">Sudah melakukan absensi masuk</div>
+      </div>
+      
+      <div class="card-stat alert-card">
+        <h3>Guru Absen/Alfa</h3>
+        <p id="guruAbsen" style="color: var(--danger);">🔄</p>
+        <div class="detail-text" id="detailGuruTidakHadir">Memuat data keterangan...</div>
+      </div>
+      
+      <div class="card-stat success-card">
+        <h3>Siswa Hadir</h3>
+        <p id="siswaHadir">🔄</p>
+        <div class="detail-text">Total dari seluruh kelas</div>
+      </div>
+      
+      <div class="card-stat alert-card">
+        <h3>Siswa Absen/Alfa</h3>
+        <p id="siswaAbsen" style="color: var(--danger);">🔄</p>
+        <div class="detail-text" id="detailSiswaTidakHadir">Memuat data keterangan...</div>
+      </div>
+    </div>
+
+    <!-- Blok Manajemen Absensi Guru -->
+    <div class="card">
+      <h2 style="margin-top: 0;">📝 Pencatatan & Perubahan Absensi Guru & Staf</h2>
+      <p style="font-size: 13px; color: #64748b; margin-bottom: 15px;">Kelola data absensi guru secara langsung dari dashboard Kepala Sekolah.</p>
+      
+      <div class="filter-panel">
+        <div class="filter-group">
+          <label>Pilih Tanggal:</label>
+          <input type="date" id="tglAbsensi">
+        </div>
+        <button onclick="tampilkanGuruDariSheetMaster()">🔍 Tampilkan Guru</button>
+        <button class="btn-save" id="btnSimpan" onclick="simpanKeAbsensiGuru()" style="display:none;">💾 Simpan Rekapan Guru</button>
+      </div>
+
+      <div class="legend-panel">
+        <span style="font-weight:700; color:#475569; display:inline-block; margin-right:5px;">Info Dropdown:</span>
+        <div class="legend-item"><span class="badge status-M">Masuk</span> Hadir / Masuk</div>
+        <div class="legend-item"><span class="badge status-S">Sakit</span> Sakit</div>
+        <div class="legend-item"><span class="badge status-I">Izin</span> Izin</div>
+        <div class="legend-item"><span class="badge status-A">Alpha</span> Alpha (Tanpa Keterangan)</div>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 8%;">No</th>
+              <th style="width: 22%;">ID Guru</th>
+              <th style="width: 35%;">Nama Lengkap</th>
+              <th style="width: 15%;">Jabatan</th>
+              <th style="width: 20%;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tabelGuruBody">
+            <tr><td colspan="5" style="text-align:center; color: #64748b; padding: 20px;">Memuat daftar guru hari ini...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel Menu Navigasi Terpadu -->
+    <div class="action-panel">
+      <button onclick="bukaModalPengaturan()" class="btn-nav" style="background: #334155; color: #fff;">⚙️ Pengaturan White-Label</button>
+      <a href="dashboard-user.html" class="btn-nav" style="background: #0f5132; color: #fff;">👤 Manajemen User</a>
+      <a href="dashboard-editkbm.html" class="btn-nav" style="background: var(--accent);">📅 Edit KBM & Kalender</a>
+      <a href="dashboard-export.html" class="btn-nav">📊 Buka Menu Rekapan & Export</a>
+    </div>
+
+  </div>
+
+  <!-- Modal Pengaturan Sekolah (White-label & Jam Kedatangan/Kepulangan) -->
+  <div id="modalPengaturan" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px;">
+    <div style="background: white; width: 100%; max-width: 520px; border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #edf2f0; padding-bottom: 12px;">
+        <h3 style="color: var(--primary); font-size: 18px; margin: 0;">⚙️ Pengaturan Identitas & Jam Absensi</h3>
+        <button onclick="tutupModalPengaturan()" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #64748b;">&times;</button>
+      </div>
+
+      <form id="formPengaturan" onsubmit="handleSimpanPengaturan(event)">
+        <div style="margin-bottom: 16px;">
+          <label style="display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 6px;">Nama Sekolah / Institusi (White-label) *</label>
+          <input type="text" id="cfgNamaSekolah" placeholder="Contoh: SD Bina Ilmu Blora" required style="width: 100%; box-sizing: border-box;">
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 6px;">Logo Sekolah (URL atau Unggah Berkas Gambar)</label>
+          <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 8px;">
+            <img id="previewLogoSekolah" src="binailmu.png" alt="Preview Logo" style="width: 50px; height: 50px; border-radius: 50%; object-fit: contain; border: 2px solid var(--accent); background: #fafafa;" onerror="this.src='binailmu.png'">
+            <div style="flex: 1;">
+              <input type="text" id="cfgLogoSekolahUrl" placeholder="URL Logo: https://... atau biarkan file" style="width: 100%; box-sizing: border-box; font-size: 13px;" oninput="updateLogoPreviewFromInput()">
+            </div>
+          </div>
+          <label style="display: inline-block; background: #e2e8f0; color: #1e293b; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+            📁 Unggah Logo Lokal
+            <input type="file" id="fileLogoInput" accept="image/*" style="display: none;" onchange="handleLogoUpload(event)">
+          </label>
+          <input type="hidden" id="cfgLogoBase64">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 6px;">Jam Masuk / Kedatangan *</label>
+            <input type="time" id="cfgJamMasuk" required style="width: 100%; box-sizing: border-box;">
+            <small style="color: #64748b; font-size: 11px;">Batas waktu kedatangan</small>
+          </div>
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 6px;">Jam Pulang / Kepulangan *</label>
+            <input type="time" id="cfgJamPulang" required style="width: 100%; box-sizing: border-box;">
+            <small style="color: #64748b; font-size: 11px;">Waktu mulai absensi pulang</small>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #edf2f0; padding-top: 16px;">
+          <button type="button" onclick="tutupModalPengaturan()" style="background: #e2e8f0; color: #1e293b;">Batal</button>
+          <button type="submit" id="btnSimpanPengaturan" class="btn-save">💾 Simpan Pengaturan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // URL Backend Python FastAPI di Vercel (Supabase)
+    const BACKEND_URL = "https://absensi-dqwa.vercel.app/api";
+    
+    // Proteksi Validasi Login berbasis LocalStorage (kompatibel 'Kepala Sekolah' & 'KepalaSekolah')
+    const currentRole = (localStorage.getItem('user_role') || '').toLowerCase().replace(/\s+/g, '');
+    if (!localStorage.getItem('auth_token') || currentRole !== 'kepalasekolah') {
+      window.location.href = 'index.html';
+    }
+    
+    document.getElementById('namaUser').textContent = localStorage.getItem('user_nama') || 'Kepala Sekolah';
+
+    function setHariIni() {
+      const hariIni = new Date();
+      const formatHariIni = `${hariIni.getFullYear()}-${String(hariIni.getMonth() + 1).padStart(2, '0')}-${String(hariIni.getDate()).padStart(2, '0')}`;
+      document.getElementById('tglAbsensi').value = formatHariIni;
+    }
+
+    function ambilDataKepsek() {
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          action: 'getDataKepsek',
+          token: localStorage.getItem('auth_token') 
+        })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error("Respons server bermasalah");
+        return res.json();
+      })
+      .then(data => {
+        if (data && data.stats) {
+          document.getElementById('guruHadir').textContent = data.stats.guruHadir || "0";
+          
+          const totalGuruAbsen = (data.stats.guruSakit || 0) + (data.stats.guruIzin || 0) + (data.stats.guruAlpha || 0);
+          document.getElementById('guruAbsen').textContent = totalGuruAbsen;
+          
+          document.getElementById('siswaHadir').textContent = data.stats.siswaHadir || "0";
+          
+          const totalSiswaAbsen = (data.stats.siswaSakit || 0) + (data.stats.siswaIzin || 0) + (data.stats.siswaAlpha || 0);
+          document.getElementById('siswaAbsen').textContent = totalSiswaAbsen;
+          
+          document.getElementById('detailGuruTidakHadir').innerHTML = `Sakit: <strong>${data.stats.guruSakit || 0}</strong> | Izin: <strong>${data.stats.guruIzin || 0}</strong> | Alfa: <strong>${data.stats.guruAlpha || 0}</strong>`;
+          document.getElementById('detailSiswaTidakHadir').innerHTML = `Sakit: <strong>${data.stats.siswaSakit || 0}</strong> | Izin: <strong>${data.stats.siswaIzin || 0}</strong> | Alfa: <strong>${data.stats.siswaAlpha || 0}</strong>`;
+        }
+        
+        if (data && data.kbm_info && data.kbm_info.status !== "Belajar") {
+          const banner = document.getElementById('bannerKBM');
+          const bannerText = document.getElementById('textBannerKBM');
+          banner.style.display = 'block';
+          const statusText = data.kbm_info.status === 'Libur' ? 'HARI LIBUR SEKOLAH' : 'KEGIATAN KHUSUS (NON-KBM)';
+          bannerText.innerHTML = `Hari ini dikonfigurasi sebagai <strong>${statusText}</strong>. Keterangan: <em>${data.kbm_info.keterangan || '-'}</em>`;
+        } else {
+          document.getElementById('bannerKBM').style.display = 'none';
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('guruHadir').textContent = "⚠️";
+        document.getElementById('guruAbsen').textContent = "⚠️";
+        document.getElementById('siswaHadir').textContent = "⚠️";
+        document.getElementById('siswaAbsen').textContent = "⚠️";
+        document.getElementById('detailGuruTidakHadir').textContent = "Gagal memuat data dari server.";
+        document.getElementById('detailSiswaTidakHadir').textContent = "Gagal memuat data dari server.";
+      });
+    }
+
+    function tampilkanGuruDariSheetMaster() {
+      const tgl = document.getElementById('tglAbsensi').value;
+      const tbody = document.getElementById('tabelGuruBody');
+
+      if (!tgl) {
+        alert("Mohon tentukan pilihan tanggal!");
+        return;
+      }
+
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">🔄 Mengambil data master guru...</td></tr>';
+      document.getElementById('btnSimpan').style.display = 'none';
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getAbsensiGuruPerHari', 
+          tanggal: tgl,
+          token: localStorage.getItem('auth_token')
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        let daftarGuru = data.guru || data.data || (Array.isArray(data) ? data : null);
+
+        if (!daftarGuru || daftarGuru.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">⚠️ Data guru tidak ditemukan di database.</td></tr>';
+          return;
+        }
+
+        document.getElementById('btnSimpan').style.display = 'inline-block';
+        
+        tbody.innerHTML = daftarGuru.map((g, index) => {
+          const idValid = g.id_guru || "-";
+          const namaValid = g.nama || "-";
+          const jabatanValid = g.jabatan || "Guru";
+          
+          let st = g.status || "Masuk";
+          let code = "M";
+          if (st.toLowerCase().indexOf("sakit") !== -1 || st === "S") code = "S";
+          else if (st.toLowerCase().indexOf("izin") !== -1 || st === "I") code = "I";
+          else if (st.toLowerCase().indexOf("alpha") !== -1 || st === "A") code = "A";
+
+          return `
+            <tr data-idguru="${idValid}" data-nama="${namaValid}" data-jabatan="${jabatanValid}">
+              <td>${index + 1}</td>
+              <td><strong>${idValid}</strong></td>
+              <td>${namaValid}</td>
+              <td>${jabatanValid}</td>
+              <td>
+                <select class="select-status status-${code}" onchange="updateWarnaDropdown(this)">
+                  <option value="Masuk" ${code === 'M' ? 'selected' : ''}>Masuk</option>
+                  <option value="Sakit" ${code === 'S' ? 'selected' : ''}>Sakit</option>
+                  <option value="Izin" ${code === 'I' ? 'selected' : ''}>Izin</option>
+                  <option value="Alpha" ${code === 'A' ? 'selected' : ''}>Alpha</option>
+                </select>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      })
+      .catch(err => {
+        console.error(err);
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red; padding:20px;">❌ Terjadi kesalahan pemrosesan data web.</td></tr>';
+      });
+    }
+
+    function updateWarnaDropdown(el) {
+      let code = "M";
+      const val = el.value.toLowerCase();
+      if (val.indexOf("sakit") !== -1) code = "S";
+      else if (val.indexOf("izin") !== -1) code = "I";
+      else if (val.indexOf("alpha") !== -1) code = "A";
+      
+      el.className = `select-status status-${code}`;
+    }
+
+    function simpanKeAbsensiGuru() {
+      const tgl = document.getElementById('tglAbsensi').value;
+      const barisTabel = document.querySelectorAll('#tabelGuruBody tr');
+      
+      let dataPresensi = [];
+      barisTabel.forEach(tr => {
+        const idGuru = tr.getAttribute('data-idguru');
+        const namaGuru = tr.getAttribute('data-nama') || '-';
+        const jabatanGuru = tr.getAttribute('data-jabatan') || 'Guru';
+        const status = tr.querySelector('.select-status')?.value;
+        if (idGuru && idGuru !== "-") {
+          dataPresensi.push({ 
+            id_guru: idGuru, 
+            nama: namaGuru, 
+            jabatan: jabatanGuru, 
+            status: status 
+          });
+        }
+      });
+
+      if (dataPresensi.length === 0) return;
+
+      const btn = document.getElementById('btnSimpan');
+      btn.disabled = true;
+      btn.textContent = "⌛ Menyimpan...";
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'simpanAbsensiGuru', 
+          tanggal: tgl,
+          guru: dataPresensi,
+          nama_user: localStorage.getItem('user_nama') || 'Kepala Sekolah',
+          token: localStorage.getItem('auth_token')
+        })
+      })
+      .then(res => res.json())
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = "💾 Simpan Rekapan Guru";
+        if (res.ok || res.status === "success") {
+          alert("✓ Rekapan absensi guru berhasil disimpan!");
+          tampilkanGuruDariSheetMaster();
+          ambilDataKepsek();
+        } else {
+          alert("Gagal menyimpan: " + (res.message || "Periksa log"));
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        btn.disabled = false;
+        btn.textContent = "💾 Simpan Rekapan Guru";
+        alert("❌ Putus koneksi server.");
+      });
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'index.html';
+    }
+
+    // ==========================================
+    // LOGIKA PENGATURAN WHITE-LABEL & JAM ABSENSI
+    // ==========================================
+    function muatPengaturanSekolah() {
+      const savedName = localStorage.getItem('app_school_name');
+      const savedLogo = localStorage.getItem('app_school_logo');
+
+      if (savedName) {
+        document.getElementById('headerNamaSekolah').textContent = savedName;
+        document.title = savedName + ' - Dashboard Kepala Sekolah';
+      }
+      if (savedLogo) {
+        document.getElementById('headerLogoSekolah').src = savedLogo;
+      }
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getPengaturan' })
+      })
+      .then(res => res.json())
+      .then(res => {
+        if (res && res.ok && res.data) {
+          const cfg = res.data;
+          if (cfg.nama_sekolah) {
+            localStorage.setItem('app_school_name', cfg.nama_sekolah);
+            document.getElementById('headerNamaSekolah').textContent = cfg.nama_sekolah;
+            document.title = cfg.nama_sekolah + ' - Dashboard Kepala Sekolah';
+          }
+          if (cfg.logo_sekolah) {
+            localStorage.setItem('app_school_logo', cfg.logo_sekolah);
+            document.getElementById('headerLogoSekolah').src = cfg.logo_sekolah;
+          }
+          if (cfg.jam_masuk) localStorage.setItem('app_jam_masuk', cfg.jam_masuk);
+          if (cfg.jam_pulang) localStorage.setItem('app_jam_pulang', cfg.jam_pulang);
+        }
+      })
+      .catch(e => console.log('Pengaturan lokal digunakan.'));
+    }
+
+    function bukaModalPengaturan() {
+      document.getElementById('cfgNamaSekolah').value = localStorage.getItem('app_school_name') || 'Bina Ilmu Blora - E-Absensi';
+      const logo = localStorage.getItem('app_school_logo') || 'binailmu.png';
+      document.getElementById('previewLogoSekolah').src = logo;
+      document.getElementById('cfgLogoSekolahUrl').value = logo.startsWith('data:') ? '' : logo;
+      document.getElementById('cfgLogoBase64').value = logo.startsWith('data:') ? logo : '';
+      document.getElementById('cfgJamMasuk').value = localStorage.getItem('app_jam_masuk') || '07:00';
+      document.getElementById('cfgJamPulang').value = localStorage.getItem('app_jam_pulang') || '14:00';
+
+      document.getElementById('modalPengaturan').style.display = 'flex';
+    }
+
+    function tutupModalPengaturan() {
+      document.getElementById('modalPengaturan').style.display = 'none';
+    }
+
+    function updateLogoPreviewFromInput() {
+      const url = document.getElementById('cfgLogoSekolahUrl').value.trim();
+      if (url) {
+        document.getElementById('previewLogoSekolah').src = url;
+        document.getElementById('cfgLogoBase64').value = '';
+      }
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          let w = img.width;
+          let h = img.height;
+          const maxDim = 160;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/png', 0.85);
+
+          document.getElementById('previewLogoSekolah').src = compressed;
+          document.getElementById('cfgLogoBase64').value = compressed;
+          document.getElementById('cfgLogoSekolahUrl').value = '';
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleSimpanPengaturan(e) {
+      e.preventDefault();
+      const nama = document.getElementById('cfgNamaSekolah').value.trim();
+      const logoUrl = document.getElementById('cfgLogoSekolahUrl').value.trim();
+      const logoBase64 = document.getElementById('cfgLogoBase64').value.trim();
+      const jamMasuk = document.getElementById('cfgJamMasuk').value.trim();
+      const jamPulang = document.getElementById('cfgJamPulang').value.trim();
+
+      const logoFinal = logoBase64 || logoUrl || localStorage.getItem('app_school_logo') || 'binailmu.png';
+
+      localStorage.setItem('app_school_name', nama);
+      localStorage.setItem('app_school_logo', logoFinal);
+      localStorage.setItem('app_jam_masuk', jamMasuk);
+      localStorage.setItem('app_jam_pulang', jamPulang);
+
+      document.getElementById('headerNamaSekolah').textContent = nama;
+      document.getElementById('headerLogoSekolah').src = logoFinal;
+
+      const btn = document.getElementById('btnSimpanPengaturan');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan ke Cloud...';
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'simpanPengaturan',
+          nama_sekolah: nama,
+          logo_sekolah: logoFinal,
+          jam_masuk: jamMasuk,
+          jam_pulang: jamPulang,
+          token: localStorage.getItem('auth_token')
+        })
+      })
+      .then(res => res.json())
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan Pengaturan';
+        tutupModalPengaturan();
+        alert('✓ Pengaturan White-label dan Jam Absensi berhasil disimpan!');
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan Pengaturan';
+        tutupModalPengaturan();
+        alert('Pengaturan disimpan secara lokal di browser!');
+      });
+    }
+
+    window.onload = function() {
+      muatPengaturanSekolah();
+      setHariIni();
+      ambilDataKepsek();
+      tampilkanGuruDariSheetMaster();
+    };
+  </script>
+</body>
+</html>
