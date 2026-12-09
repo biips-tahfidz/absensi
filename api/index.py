@@ -17,9 +17,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://wnclszzwknhswmxgjqzr.supabase.co")
-SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+def get_supabase() -> Client:
+    url = os.environ.get("SUPABASE_URL", "https://wnclszzwknhswmxgjqzr.supabase.co").strip()
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=500, detail="SUPABASE_SERVICE_ROLE_KEY belum diisi di Vercel Environment Variables")
+    return create_client(url, key)
 
 WIB = timezone(timedelta(hours=7))
 
