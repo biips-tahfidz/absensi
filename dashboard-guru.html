@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Guru - E-Absensi</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f5132;
+      --accent: #e5a93b;
+      --bg: #f4f7f5;
+      --text-main: #1e293b;
+      --white: #ffffff;
+      --danger: #dc3545;
+      --success: #198754;
+      --warning: #ffc107;
+    }
+    
+    body { 
+      font-family: 'Plus Jakarta Sans', sans-serif; 
+      background: var(--bg); 
+      color: var(--text-main); 
+      padding: 20px; 
+      margin: 0;
+    }
+    
+    .container { max-width: 950px; margin: 0 auto; }
+    
+    .header { 
+      background: var(--primary); 
+      color: white; 
+      padding: 24px; 
+      border-radius: 16px; 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      margin-bottom: 20px; 
+      border-bottom: 4px solid var(--accent); 
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .card {
+      background: var(--white);
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+      margin-bottom: 20px;
+    }
+
+    .filter-panel {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 15px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Panel Keterangan/Legenda Singkatan Huruf */
+    .legend-panel {
+      display: flex;
+      gap: 16px;
+      background: #f8faf9;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px dashed #cbd5e1;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+
+    label { font-size: 12px; font-weight: 600; color: #64748b; }
+    select, input[type="date"], button { 
+      padding: 10px 14px; 
+      border-radius: 8px; 
+      font-size: 14px; 
+      border: 1px solid #dcdfdc; 
+      font-family: inherit; 
+    }
+    
+    button { 
+      background: var(--primary); 
+      color: white; 
+      border: none; 
+      font-weight: 600; 
+      cursor: pointer; 
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button.btn-save { background: var(--success); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { padding: 12px; border-bottom: 1px solid #edf2f0; font-size: 14px; text-align: left; }
+    th { background: #f8faf9; color: var(--primary); font-weight: 600; }
+    
+    .select-status {
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-weight: 800;
+      width: 65px;
+      text-align: center;
+      font-family: inherit;
+    }
+    .status-H { background-color: #e2f0d9; color: #155724; border-color: #c3e6cb; }
+    .status-S { background-color: #fff3cd; color: #856404; border-color: #ffeeba; }
+    .status-I { background-color: #cff4fc; color: #055160; border-color: #b6effb; }
+    .status-A { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+    .status-L, .status-K { background-color: #e2e8f0; color: #334155; border-color: #cbd5e1; }
+
+    .action-panel { text-align: center; padding: 16px; background: var(--white); border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+    .btn-nav { background: var(--primary); color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- Topbar Header -->
+    <div class="header">
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <img id="headerLogoSekolah" src="binailmu.png" alt="Logo Sekolah" style="width: 54px; height: 54px; border-radius: 50%; background: white; object-fit: contain; padding: 3px; border: 2px solid var(--accent);" onerror="this.src='binailmu.png'">
+        <div>
+          <h1 id="headerNamaSekolah" style="margin: 0; font-size: 22px;">Dashboard Guru</h1>
+          <p style="margin: 4px 0 0 0; font-size: 14px;">Ahlan wa sahlan, <strong id="namaUser">...</strong></p>
+        </div>
+      </div>
+      <button onclick="logout()" style="background: var(--accent); color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer;">Keluar</button>
+    </div>
+
+    <!-- Alert Banner KBM -->
+    <div id="bannerKBM" style="display: none; background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; padding: 16px; border-radius: 12px; margin-bottom: 20px; font-weight: 500; font-size: 14px; border-left: 5px solid var(--accent);">
+      📢 <span id="textBannerKBM">Memuat informasi KBM...</span>
+    </div>
+
+    <!-- Blok Manajemen Absensi Siswa -->
+    <div class="card">
+      <h2 style="margin-top: 0;">📝 Pencatatan & Perubahan Absensi Siswa</h2>
+      <p style="font-size: 13px; color: #64748b; margin-bottom: 15px;">Pilih tanggal dan kelas yang dituju untuk mengelola data absensi siswa.</p>
+      
+      <div class="filter-panel">
+        <div class="filter-group">
+          <label>Pilih Tanggal:</label>
+          <input type="date" id="tglAbsensi">
+        </div>
+        <div class="filter-group">
+          <label>Pilih Kelas:</label>
+          <select id="kelasSiswa">
+            <option value="">Memuat daftar kelas...</option>
+          </select>
+        </div>
+        <button onclick="tampilkanSiswaDariSheetMaster()">🔍 Tampilkan Siswa</button>
+        <button class="btn-save" id="btnSimpan" onclick="simpanKeAbsensiSiswa()" style="display:none;">💾 Simpan Rekapan</button>
+      </div>
+
+      <!-- Keterangan Singkatan untuk Penginput -->
+      <div class="legend-panel">
+        <span style="font-weight:700; color:#475569; display:inline-block; margin-right:5px;">Info Kode Dropdown:</span>
+        <div class="legend-item"><span class="badge status-H">H</span> Hadir / Masuk</div>
+        <div class="legend-item"><span class="badge status-S">S</span> Sakit</div>
+        <div class="legend-item"><span class="badge status-I">I</span> Izin</div>
+        <div class="legend-item"><span class="badge status-A">A</span> Alpha (Tanpa Keterangan)</div>
+      </div>
+
+      <!-- Tabel Input & Edit Absensi -->
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 8%;">No</th>
+              <th style="width: 25%;">ID Siswa</th>
+              <th style="width: 47%;">Nama Lengkap</th>
+              <th style="width: 20%;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tabelSiswaBody">
+            <tr><td colspan="4" style="text-align:center; color: #64748b; padding: 20px;">Silakan tentukan tanggal dan kelas terlebih dahulu.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel Menu Rekapan -->
+    <div class="action-panel">
+      <a href="dashboard-export.html" class="btn-nav">📊 Buka Menu Rekapan & Export</a>
+    </div>
+
+  </div>
+
+  <script>
+    // URL Backend Python FastAPI di Vercel (Supabase)
+    const BACKEND_URL = "https://absensi-dqwa.vercel.app/api";
+    const ROLE = (localStorage.getItem('user_role') || '').toLowerCase().replace(/\s+/g, '');
+
+    if (!localStorage.getItem('auth_token') || (ROLE !== 'guru' && ROLE !== 'kepalasekolah')) {
+      window.location.href = 'index.html';
+    }
+
+    document.getElementById('namaUser').textContent = localStorage.getItem('user_nama') || 'Guru';
+
+    function setHariIni() {
+      const hariIni = new Date();
+      const formatHariIni = `${hariIni.getFullYear()}-${String(hariIni.getMonth() + 1).padStart(2, '0')}-${String(hariIni.getDate()).padStart(2, '0')}`;
+      document.getElementById('tglAbsensi').value = formatHariIni;
+    }
+
+    function memuatDaftarKelasOtomatis() {
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getDaftarKelas' })
+      })
+      .then(res => res.json())
+      .then(res => {
+        const selectKelas = document.getElementById('kelasSiswa');
+        if (res && res.ok && res.kelas && res.kelas.length > 0) {
+          selectKelas.innerHTML = res.kelas.map(kls => `<option value="${kls}">${kls}</option>`).join('');
+        } else {
+          selectKelas.innerHTML = `<option value="">Tidak ada kelas tersedia</option>`;
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('kelasSiswa').innerHTML = `<option value="">Gagal sinkronisasi data kelas</option>`;
+      });
+    }
+
+    function tampilkanSiswaDariSheetMaster() {
+      const tgl = document.getElementById('tglAbsensi').value;
+      const kelas = document.getElementById('kelasSiswa').value;
+      const tbody = document.getElementById('tabelSiswaBody');
+
+      if (!tgl || !kelas) {
+        alert("Mohon tentukan pilihan tanggal dan kelas!");
+        return;
+      }
+
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px;">🔄 Mengambil data master siswa kelas ' + kelas + '...</td></tr>';
+      document.getElementById('btnSimpan').style.display = 'none';
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getAbsensiSiswaPerHari', 
+          kelas: kelas,
+          tanggal: tgl,
+          token: localStorage.getItem('auth_token')
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        let daftarSiswa = data.siswa || data.data || (Array.isArray(data) ? data : null);
+
+        const isKBMActive = !(data.kbm_info && data.kbm_info.status !== "Belajar");
+
+        // Handle KBM Info banner
+        const banner = document.getElementById('bannerKBM');
+        const bannerText = document.getElementById('textBannerKBM');
+        if (!isKBMActive) {
+          banner.style.display = 'block';
+          const statusText = data.kbm_info.status === 'Libur' ? 'HARI LIBUR SEKOLAH' : 'KEGIATAN KHUSUS (NON-KBM)';
+          bannerText.innerHTML = `Tanggal ini dikonfigurasi sebagai <strong>${statusText}</strong>. Keterangan: <em>${data.kbm_info.keterangan || '-'}</em>. Pencatatan absensi dinonaktifkan.`;
+          document.getElementById('btnSimpan').style.display = 'none';
+        } else {
+          banner.style.display = 'none';
+        }
+
+        if (!daftarSiswa || daftarSiswa.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#64748b; padding:20px;">⚠️ Data siswa tidak ditemukan di kelas ini pada database.</td></tr>';
+          return;
+        }
+
+        if (isKBMActive) {
+          document.getElementById('btnSimpan').style.display = 'inline-block';
+        }
+        
+        tbody.innerHTML = daftarSiswa.map((mhs, index) => {
+          const idValid = mhs.id_siswa || mhs.ID_Siswa || "-";
+          const namaValid = mhs.nama || mhs.Nama || "-";
+          
+          let st = mhs.status || mhs.Status || "H";
+          st = st.toUpperCase().trim().substring(0, 1);
+          if (st !== "H" && st !== "S" && st !== "I" && st !== "A" && st !== "L" && st !== "K") {
+            st = "H";
+          }
+
+          const disabledAttr = isKBMActive ? '' : 'disabled';
+
+          return `
+            <tr data-idsiswa="${idValid}" data-nama="${namaValid}">
+              <td>${index + 1}</td>
+              <td><strong>${idValid}</strong></td>
+              <td>${namaValid}</td>
+              <td>
+                <select class="select-status status-${st}" ${disabledAttr} onchange="updateWarnaDropdown(this)">
+                  <option value="H" ${st === 'H' ? 'selected' : ''}>H</option>
+                  <option value="S" ${st === 'S' ? 'selected' : ''}>S</option>
+                  <option value="I" ${st === 'I' ? 'selected' : ''}>I</option>
+                  <option value="A" ${st === 'A' ? 'selected' : ''}>A</option>
+                  ${!isKBMActive ? `<option value="${st}" selected>${st}</option>` : ''}
+                </select>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      })
+      .catch(err => {
+        console.error(err);
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:red; padding:20px;">❌ Terjadi kesalahan pemrosesan data web.</td></tr>';
+      });
+    }
+
+    function updateWarnaDropdown(el) {
+      el.className = `select-status status-${el.value}`;
+    }
+
+    function simpanKeAbsensiSiswa() {
+      const tgl = document.getElementById('tglAbsensi').value;
+      const kelas = document.getElementById('kelasSiswa').value;
+      const barisTabel = document.querySelectorAll('#tabelSiswaBody tr');
+      
+      let dataPresensi = [];
+      barisTabel.forEach(tr => {
+        const idSiswa = tr.getAttribute('data-idsiswa');
+        const namaSiswa = tr.getAttribute('data-nama') || '-';
+        const status = tr.querySelector('.select-status')?.value;
+        if (idSiswa && idSiswa !== "-") {
+          dataPresensi.push({ 
+            id_siswa: idSiswa, 
+            nama: namaSiswa,
+            kelas: kelas,
+            status: status 
+          });
+        }
+      });
+
+      if (dataPresensi.length === 0) return;
+
+      const btn = document.getElementById('btnSimpan');
+      btn.disabled = true;
+      btn.textContent = "⌛ Menyimpan...";
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'simpanAbsensiSiswa', 
+          tanggal: tgl,
+          kelas: kelas,
+          data: dataPresensi,
+          nama_user: localStorage.getItem('user_nama') || 'Guru',
+          token: localStorage.getItem('auth_token')
+        })
+      })
+      .then(res => res.json())
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = "💾 Simpan Rekapan";
+        if (res.ok || res.status === "success") {
+          alert("✓ Rekapan absensi siswa berhasil disimpan & jam terisi otomatis!");
+          tampilkanSiswaDariSheetMaster();
+        } else {
+          alert("Gagal menyimpan: " + (res.message || "Periksa log"));
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        btn.disabled = false;
+        btn.textContent = "💾 Simpan Rekapan";
+        alert("❌ Putus koneksi server.");
+      });
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'index.html';
+    }
+
+    function muatBrandingSekolah() {
+      const savedName = localStorage.getItem('app_school_name');
+      const savedLogo = localStorage.getItem('app_school_logo');
+      if (savedName) {
+        document.getElementById('headerNamaSekolah').textContent = savedName + ' - Dashboard Guru';
+        document.title = savedName + ' - Dashboard Guru';
+      }
+      if (savedLogo) {
+        document.getElementById('headerLogoSekolah').src = savedLogo;
+      }
+
+      fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getPengaturan' })
+      })
+      .then(res => res.json())
+      .then(res => {
+        if (res && res.ok && res.data) {
+          if (res.data.nama_sekolah) {
+            localStorage.setItem('app_school_name', res.data.nama_sekolah);
+            document.getElementById('headerNamaSekolah').textContent = res.data.nama_sekolah + ' - Dashboard Guru';
+            document.title = res.data.nama_sekolah + ' - Dashboard Guru';
+          }
+          if (res.data.logo_sekolah) {
+            localStorage.setItem('app_school_logo', res.data.logo_sekolah);
+            document.getElementById('headerLogoSekolah').src = res.data.logo_sekolah;
+          }
+        }
+      })
+      .catch(() => {});
+    }
+
+    window.onload = function() {
+      muatBrandingSekolah();
+      setHariIni();
+      memuatDaftarKelasOtomatis();
+    };
+  </script>
+</body>
+</html>
