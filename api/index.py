@@ -8,21 +8,13 @@ from supabase import create_client, Client
 
 app = FastAPI(title="API Absensi Bina Ilmu Blora")
 
-# Izinkan akses dari GitHub Pages & lokal
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://binailmublora.github.io", "*"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-def get_supabase() -> Client:
-    url = os.environ.get("SUPABASE_URL", "https://wnclszzwknhswmxgjqzr.supabase.co").strip()
-    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-    if not key:
-        raise HTTPException(status_code=500, detail="SUPABASE_SERVICE_ROLE_KEY belum diisi di Vercel Environment Variables")
-    return create_client(url, key)
 
 WIB = timezone(timedelta(hours=7))
 
@@ -31,14 +23,21 @@ def now_wib():
     return datetime.now(WIB)
 
 
+def get_supabase() -> Client:
+    url = os.environ.get("SUPABASE_URL", "https://wnclszzwknhswmxgjqzr.supabase.co").strip()
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not key:
+        raise HTTPException(
+            status_code=500,
+            detail="SUPABASE_SERVICE_ROLE_KEY belum terpasang di Environment Variables Vercel",
+        )
+    return create_client(url, key)
+
+
 # --- MODELS ---
 class LoginRequest(BaseModel):
     email: str
     pin: str
-
-
-class FaceLoginRequest(BaseModel):
-    email: str
 
 
 class ScanRequest(BaseModel):
@@ -50,22 +49,22 @@ class ManualSiswaItem(BaseModel):
     id_siswa: str
     nama: str
     kelas: str
-    status: str  # 'H', 'Masuk', 'S', 'I', 'Alpha'
+    status: str
     keterangan: Optional[str] = None
 
 
 class ManualSiswaBatchRequest(BaseModel):
-    tanggal: str  # Format 'YYYY-MM-DD'
+    tanggal: str
     diinput_oleh: str
     items: List[ManualSiswaItem]
 
 
 class ManualGuruRequest(BaseModel):
-    tanggal: str  # Format 'YYYY-MM-DD'
+    tanggal: str
     id_guru: str
     nama: str
     jabatan: str
-    status: str  # 'Masuk', 'Izin', 'Sakit', 'Alpha'
+    status: str
     diinput_oleh: str
     keterangan: Optional[str] = None
 
@@ -79,13 +78,20 @@ class KalenderRequest(BaseModel):
 
 # --- ENDPOINTS ---
 @app.get("/")
+@app.get("/api")
 def health_check():
-    return {"status": "online", "sekolah": "Bina Ilmu Blora", "waktu_wib": now_wib().isoformat()}
+    key_ada = bool(os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip())
+    return {
+        "status": "online",
+        "sekolah": "Bina Ilmu Blora",
+        "supabase_key_terdeteksi": key_ada,
+        "waktu_wib": now_wib().isoformat(),
+    }
 
 
-# 1. AUTH (Login Email + PIN & Ambil Data FaceDescriptor)
 @app.post("/api/login")
 def login(payload: LoginRequest):
+    supabase = get_supabase()
     res = (
         supabase.table("binailmu_users")
         .select("id, email, nama, role, id_terkait, foto")
@@ -100,6 +106,7 @@ def login(payload: LoginRequest):
 
 @app.get("/api/users/faces")
 def get_face_descriptors():
+    supabase = get_supabase()
     res = (
         supabase.table("binailmu_users")
         .select("id, email, nama, role, id_terkait, face_descriptor")
@@ -109,16 +116,15 @@ def get_face_descriptors():
     return {"status": "success", "data": res.data}
 
 
-# 2. SCAN BARCODE OTOMATIS (Deteksi Siswa SIS-... maupun Guru GRU-...)
 @app.post("/api/scan")
 def scan_barcode(payload: ScanRequest):
+    supabase = get_supabase()
     kode = payload.barcode_id.strip()
     sekarang = now_wib()
     tgl_str = sekarang.strftime("%Y-%m-%d")
     jam_str = sekarang.strftime("%H:%M:%S")
     iso_now = sekarang.isoformat()
 
-    # Cek apakah hari ini libur di kalender
     kal = supabase.table("binailmu_kalender").select("*").eq("tanggal", tgl_str).execute()
     if kal.data:
         return {
@@ -126,7 +132,6 @@ def scan_barcode(payload: ScanRequest):
             "message": f"Hari ini tercatat libur/kegiatan: {kal.data[0]['keterangan']}",
         }
 
-    # A. Jika Barcode Siswa (awalan SIS-)
     if kode.upper().startswith("SIS-"):
         siswa_res = (
             supabase.table("binailmu_siswa")
@@ -139,7 +144,6 @@ def scan_barcode(payload: ScanRequest):
             raise HTTPException(status_code=404, detail="Barcode siswa tidak ditemukan atau nonaktif")
 
         siswa = siswa_res.data[0]
-        # Cek apakah sudah absen hari ini
         cek = (
             supabase.table("binailmu_absensi_siswa")
             .select("id, status, jam")
@@ -179,7 +183,6 @@ def scan_barcode(payload: ScanRequest):
             "data": siswa,
         }
 
-    # B. Jika Barcode Guru (awalan GRU-)
     elif kode.upper().startswith("GRU-"):
         guru_res = (
             supabase.table("binailmu_guru")
@@ -235,9 +238,9 @@ def scan_barcode(payload: ScanRequest):
         raise HTTPException(status_code=400, detail="Format barcode tidak dikenali (harus SIS- atau GRU-)")
 
 
-# 3. ABSENSI MANUAL SISWA (Batch per Kelas)
 @app.post("/api/absensi/siswa/manual")
 def absensi_siswa_manual(payload: ManualSiswaBatchRequest):
+    supabase = get_supabase()
     jam_str = now_wib().strftime("%H:%M:%S")
     tgl_iso = f"{payload.tanggal}T{jam_str}+07:00"
 
@@ -269,9 +272,9 @@ def absensi_siswa_manual(payload: ManualSiswaBatchRequest):
     return {"status": "success", "message": f"{len(payload.items)} data absensi siswa disimpan"}
 
 
-# 4. ABSENSI MANUAL GURU (Halaman Kepsek)
 @app.post("/api/absensi/guru/manual")
 def absensi_guru_manual(payload: ManualGuruRequest):
+    supabase = get_supabase()
     jam_str = now_wib().strftime("%H:%M:%S")
     tgl_iso = f"{payload.tanggal}T{jam_str}+07:00"
 
@@ -302,9 +305,9 @@ def absensi_guru_manual(payload: ManualGuruRequest):
     return {"status": "success", "message": f"Absensi {payload.nama} berhasil disimpan"}
 
 
-# 5. DATA MASTER & REKAP
 @app.get("/api/master")
 def get_master_data():
+    supabase = get_supabase()
     siswa = supabase.table("binailmu_siswa").select("*").eq("status_aktif", "Ya").order("kelas").order("nama").execute().data
     guru = supabase.table("binailmu_guru").select("*").eq("status_aktif", "Ya").order("nama").execute().data
     config = supabase.table("binailmu_config").select("*").execute().data
@@ -318,6 +321,7 @@ def rekap_siswa(
     kelas: Optional[str] = None,
     id_siswa: Optional[str] = None,
 ):
+    supabase = get_supabase()
     query = (
         supabase.table("binailmu_absensi_siswa")
         .select("*")
@@ -334,6 +338,7 @@ def rekap_siswa(
 
 @app.get("/api/rekap/guru")
 def rekap_guru(tanggal_mulai: str = Query(...), tanggal_akhir: str = Query(...)):
+    supabase = get_supabase()
     res = (
         supabase.table("binailmu_absensi_guru")
         .select("*")
@@ -345,15 +350,16 @@ def rekap_guru(tanggal_mulai: str = Query(...), tanggal_akhir: str = Query(...))
     return {"status": "success", "data": res.data}
 
 
-# 6. KALENDER
 @app.get("/api/kalender")
 def get_kalender():
+    supabase = get_supabase()
     res = supabase.table("binailmu_kalender").select("*").order("tanggal").execute()
     return {"status": "success", "data": res.data}
 
 
 @app.post("/api/kalender")
 def save_kalender(payload: KalenderRequest):
+    supabase = get_supabase()
     res = supabase.table("binailmu_kalender").upsert(
         {
             "tanggal": payload.tanggal,
