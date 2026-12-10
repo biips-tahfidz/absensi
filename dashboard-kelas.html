@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelola Kelas & Tahun Ajaran - Bina Ilmu Blora</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f5132;
+      --primary-dark: #093722;
+      --accent: #e5a93b;
+      --bg: #f4f7f5;
+      --white: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --danger: #dc3545;
+      --success: #198754;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+    }
+
+    /* Header Banner */
+    .top-banner {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: var(--white);
+      border-radius: 18px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 4px solid var(--accent);
+      box-shadow: 0 8px 24px rgba(15, 81, 50, 0.15);
+      margin-bottom: 24px;
+    }
+
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .banner-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--white);
+      padding: 4px;
+      object-fit: contain;
+      border: 2px solid var(--accent);
+    }
+
+    .banner-title {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .banner-sub {
+      font-size: 13px;
+      color: #d1fae5;
+      margin-top: 2px;
+    }
+
+    .banner-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-header {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-white {
+      background: var(--white);
+      color: var(--primary);
+    }
+
+    .btn-gold {
+      background: var(--accent);
+      color: var(--white);
+    }
+
+    /* Grid 2 Kolom atas: Tahun Ajaran & Buat/Edit Kelas */
+    .top-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .panel-card {
+      background: var(--white);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+      margin-bottom: 20px;
+    }
+
+    .top-grid .panel-card {
+      margin-bottom: 0;
+    }
+
+    .panel-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .badge-active {
+      background: #dcfce7;
+      color: #166534;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #86efac;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-grid .form-group {
+      margin-bottom: 0;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text-main);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--white);
+    }
+
+    .btn-primary {
+      padding: 10px 16px;
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      padding: 10px 14px;
+      background: #e2e8f0;
+      color: var(--text-main);
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-edit {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .btn-members {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .btn-del {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .ta-list {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .ta-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .ta-item:nth-child(odd) {
+      background: #f8fafc;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .student-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-width: 440px;
+    }
+
+    .pill {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Modal Kelola Anggota Siswa */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--white);
+      border-radius: 18px;
+      max-width: 680px;
+      width: 100%;
+      padding: 24px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin: 12px 0;
+      flex: 1;
+    }
+
+    .student-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .student-check-row:hover {
+      background: #f8fafc;
+    }
+
+    .student-check-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Banner Atas -->
+    <div class="top-banner">
+      <div class="banner-left">
+        <img src="binailmu.png" alt="Logo" class="banner-logo" onerror="this.src='binailmu.png'">
+        <div>
+          <div class="banner-title">Manajemen Kelas & Tahun Ajaran</div>
+          <div class="banner-sub">Pengaturan Rombel, Anggota Siswa & Tahun Ajaran Aktif Bina Ilmu Blora</div>
+        </div>
+      </div>
+      <div class="banner-actions">
+        <a href="dashboard-kepsek.html" class="btn-header btn-white">⬅️ Dashboard Kepsek</a>
+        <button type="button" class="btn-header btn-gold" onclick="logout()">Keluar</button>
+      </div>
+    </div>
+
+    <!-- Baris Atas: Input Tahun Ajaran & Form Buat/Edit Kelas -->
+    <div class="top-grid">
+      <!-- Kartu 1: Tahun Ajaran -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>🗓️ Tahun Ajaran</span>
+          <span class="badge-active" id="badgeTaAktif">Default: Memuat...</span>
+        </div>
+        <div class="panel-desc">Tahun ajaran terakhir yang dibuat otomatis menjadi default pencatatan absensi.</div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="inputTaNama">Tahun Ajaran</label>
+            <input type="text" id="inputTaNama" class="form-input" placeholder="Contoh: 2026/2027">
+          </div>
+          <div class="form-group">
+            <label for="inputTaSemester">Semester</label>
+            <select id="inputTaSemester" class="form-input">
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" onclick="simpanTahunAjaran()">💾 Simpan & Jadikan Default</button>
+        <div id="statusTa" class="status-msg"></div>
+
+        <div class="ta-list" id="listTahunAjaran">
+          <div style="font-size:12px; color:#64748b;">Memuat daftar tahun ajaran...</div>
+        </div>
+      </div>
+
+      <!-- Kartu 2: Buat / Edit Kelas -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span id="formKelasHeading">🏫 Buat / Edit Data Kelas</span>
+        </div>
+        <div class="panel-desc">Terhubung ke tabel siswa dan rekapan absensi seluruh modul.</div>
+
+        <input type="hidden" id="editKelasDbId" value="">
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="inputIdKelas">ID Kelas (Otomatis / Custom)</label>
+            <input type="text" id="inputIdKelas" class="form-input" placeholder="Kosongkan untuk otomatis">
+          </div>
+          <div class="form-group">
+            <label for="inputNamaKelas">Nama Kelas *</label>
+            <input type="text" id="inputNamaKelas" class="form-input" placeholder="Contoh: Abu Bakar">
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="selectKelasTa">Tahun Ajaran</label>
+            <select id="selectKelasTa" class="form-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="inputWaliKelas">Wali Kelas (Opsional)</label>
+            <input type="text" id="inputWaliKelas" class="form-input" placeholder="Nama Ustadz/Ustadzah">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" onclick="simpanKelas()">💾 Simpan Kelas</button>
+          <button type="button" class="btn-secondary" id="btnBatalEditKelas" style="display:none;" onclick="resetFormKelas()">Batal Edit</button>
+        </div>
+        <div id="statusKelas" class="status-msg"></div>
+      </div>
+    </div>
+
+    <!-- Tabel Daftar Kelas, Anggota Siswa & Tahun Ajaran -->
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>📋 Daftar Kelas & Anggota Siswa (public.binailmu_siswa)</span>
+        <button type="button" class="btn-secondary" onclick="muatSemuaData()">🔄 Muat Ulang</button>
+      </div>
+      <div class="panel-desc">Klik tombol <strong>👥 Atur Siswa</strong> pada baris kelas untuk memasukkan atau mengeluarkan daftar siswa.</div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 140px;">ID Kelas</th>
+              <th style="width: 150px;">Nama Kelas</th>
+              <th style="width: 120px;">Tahun Ajaran</th>
+              <th>Daftar Siswa Terdaftar</th>
+              <th style="width: 230px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelKelasBody">
+            <tr>
+              <td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Memuat data kelas dan siswa...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Masukkan / Keluarkan Siswa -->
+  <div class="modal-backdrop" id="modalAnggota">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle" style="font-size:18px; color:#0f5132;">Atur Anggota Kelas</h3>
+          <p id="modalSub" style="font-size:12px; color:#64748b; margin-top:2px;">Centang siswa dari tabel public.binailmu_siswa untuk dimasukkan ke kelas ini.</p>
+        </div>
+        <button type="button" class="btn-secondary" onclick="tutupModalAnggota()">✕</button>
+      </div>
+
+      <input type="text" id="cariSiswaModal" class="form-input" placeholder="🔍 Ketik nama siswa untuk memfilter..." oninput="renderDaftarCheckboxSiswa()">
+
+      <div class="modal-body" id="modalBodySiswa"></div>
+
+      <div class="modal-footer">
+        <span id="infoTerpilih" style="font-size:13px; font-weight:700; color:#0f5132;">0 siswa dipilih</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-secondary" onclick="tutupModalAnggota()">Batal</button>
+          <button type="button" class="btn-primary" id="btnSimpanAnggota" onclick="simpanAnggotaKelas()">💾 Simpan Anggota Kelas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BACKEND_URL = "/api";
+    let globalKelasList = [];
+    let globalSemuaSiswa = [];
+    let globalTaAktif = "2026/2027";
+    let modalTargetKelas = null;
+    let selectedSiswaSet = new Set();
+
+    // Cek sesi Kepala Sekolah / Admin
+    const token = localStorage.getItem('auth_token');
+    const role = (localStorage.getItem('user_role') || '').toLowerCase();
+    if (!token) {
+      window.location.href = 'index.html';
+    } else if (!role.includes('kepala') && !role.includes('admin')) {
+      alert('Halaman ini khusus untuk akses Kepala Sekolah.');
+      window.location.href = 'index.html';
+    }
+
+    async function callApi(payload) {
+      const res = await fetch(BACKEND_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      return JSON.parse(text);
+    }
+
+    async function muatSemuaData() {
+      try {
+        // 1. Muat Tahun Ajaran
+        const resTa = await callApi({ action: 'getTahunAjaran' });
+        const taList = (resTa && resTa.ok && Array.isArray(resTa.data)) ? resTa.data : [];
+        globalTaAktif = (resTa && resTa.tahun_ajaran_terakhir) ? resTa.tahun_ajaran_terakhir : '2026/2027';
+
+        document.getElementById('badgeTaAktif').textContent = `Default Aktif: ${globalTaAktif}`;
+
+        const selectTa = document.getElementById('selectKelasTa');
+        if (taList.length > 0) {
+          selectTa.innerHTML = taList.map(t =>
+            `<option value="${t.tahun_ajaran}">${t.tahun_ajaran} (${t.semester || 'Ganjil'})</option>`
+          ).join('');
+          document.getElementById('listTahunAjaran').innerHTML = taList.map((t, i) => `
+            <div class="ta-item">
+              <div>
+                <strong>${t.tahun_ajaran}</strong> - Semester ${t.semester || 'Ganjil'}
+                ${i === 0 ? '<span class="badge-active" style="margin-left:6px;">Default Absensi</span>' : ''}
+              </div>
+              <button type="button" class="btn-sm btn-del" onclick="hapusTahunAjaran(${t.id}, '${t.tahun_ajaran}')">Hapus</button>
+            </div>
+          `).join('');
+        } else {
+          selectTa.innerHTML = `<option value="${globalTaAktif}">${globalTaAktif}</option>`;
+          document.getElementById('listTahunAjaran').innerHTML =
+            '<div style="font-size:12px; color:#64748b;">Belum ada data tahun ajaran tersimpan.</div>';
+        }
+
+        // 2. Muat Data Kelas & Semua Siswa
+        const resKelas = await callApi({ action: 'getDataKelasLengkap' });
+        globalKelasList = (resKelas && resKelas.ok && Array.isArray(resKelas.kelas)) ? resKelas.kelas : [];
+        globalSemuaSiswa = (resKelas && resKelas.ok && Array.isArray(resKelas.semua_siswa)) ? resKelas.semua_siswa : [];
+
+        renderTabelKelas();
+      } catch (err) {
+        document.getElementById('tabelKelasBody').innerHTML =
+          `<tr><td colspan="5" style="text-align:center; color:#dc3545; padding:24px;">❌ Gagal memuat data: ${err.message}</td></tr>`;
+      }
+    }
+
+    function renderTabelKelas() {
+      const tbody = document.getElementById('tabelKelasBody');
+      if (globalKelasList.length === 0) {
+        tbody.innerHTML =
+          '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Belum ada kelas terdaftar. Silakan buat kelas baru di form atas.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = globalKelasList.map(k => {
+        const siswaHtml = (k.daftar_siswa && k.daftar_siswa.length > 0)
+          ? `<div style="font-size:12px; font-weight:700; color:#0f5132; margin-bottom:6px;">Total: ${k.jumlah_siswa} siswa</div>
+             <div class="student-pills">${k.daftar_siswa.map(s => `<span class="pill">${s.nama}</span>`).join('')}</div>`
+          : '<span style="color:#94a3b8; font-size:12px;">Belum ada siswa di kelas ini</span>';
+
+        return `
+          <tr>
+            <td><strong>${k.idkelas}</strong></td>
+            <td>
+              <div style="font-weight:700; font-size:14px;">${k.kelas}</div>
+              ${k.wali_kelas ? `<div style="font-size:11px; color:#64748b;">Wali: ${k.wali_kelas}</div>` : ''}
+            </td>
+            <td><span class="badge-active">${k.tahun_ajaran}</span></td>
+            <td>${siswaHtml}</td>
+            <td>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <button type="button" class="btn-sm btn-members" onclick="bukaModalAnggota(${k.id})">👥 Atur Siswa</button>
+                <button type="button" class="btn-sm btn-edit" onclick="editKelas(${k.id})">✏️ Edit</button>
+                <button type="button" class="btn-sm btn-del" onclick="hapusKelas(${k.id}, '${k.kelas}')">🗑️ Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function simpanTahunAjaran() {
+      const ta = document.getElementById('inputTaNama').value.trim();
+      const sem = document.getElementById('inputTaSemester').value;
+      const statusEl = document.getElementById('statusTa');
+
+      if (!ta) {
+        statusEl.style.color = '#dc3545';
+        statusEl.textContent = '⚠️ Masukkan nama tahun ajaran terlebih dahulu (misal: 2026/2027).';
+        return;
+      }
+
+      statusEl.style.color = '#0f5132';
+      statusEl.textContent = 'Menyimpan tahun ajaran...';
+
+      const res = await callApi({ action: 'simpanTahunAjaran', tahun_ajaran: ta, semester: sem });
+      if (res && res.ok) {
+        statusEl.style.color = '#198754';
+        statusEl.textContent = '✅ ' + res.message;
+        document.getElementById('inputTaNama').value = '';
+        await muatSemuaData();
+      } else {
+        statusEl.style.color = '#dc3545';
+        statusEl.textContent = '❌ ' + ((res && res.message) || 'Gagal menyimpan tahun ajaran.');
+      }
+    }
+
+    async function hapusTahunAjaran(id, nama) {
+      if (!confirm(`Hapus tahun ajaran "${nama}"?`)) return;
+      const res = await callApi({ action: 'hapusTahunAjaran', id: id });
+      if (res && res.ok) {
+        await muatSemuaData();
+      }
+    }
+
+    function editKelas(dbId) {
+      const k = globalKelasList.find(x => x.id === dbId);
+      if (!k) return;
+      document.getElementById('formKelasHeading').textContent = `✏️ Edit Kelas: ${k.kelas}`;
+      document.getElementById('editKelasDbId').value = k.id;
+      document.getElementById('inputIdKelas').value = k.idkelas;
+      document.getElementById('inputNamaKelas').value = k.kelas;
+      document.getElementById('selectKelasTa').value = k.tahun_ajaran;
+      document.getElementById('inputWaliKelas').value = k.wali_kelas || '';
+      document.getElementById('btnBatalEditKelas').style.display = 'inline-flex';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetFormKelas() {
+      document.getElementById('formKelasHeading').textContent = '🏫 Buat / Edit Data Kelas';
+      document.getElementById('editKelasDbId').value = '';
+      document.getElementById('inputIdKelas').value = '';
+      document.getElementById('inputNamaKelas').value = '';
+      document.getElementById('inputWaliKelas').value = '';
+      document.getElementById('btnBatalEditKelas').style.display = 'none';
+      document.getElementById('statusKelas').textContent = '';
+    }
+
+    async function simpanKelas() {
+      const dbId = document.getElementById('editKelasDbId').value;
+      const idkelas = document.getElementById('inputIdKelas').value.trim();
+      const kelas = document.getElementById('inputNamaKelas').value.trim();
+      const ta = document.getElementById('selectKelasTa').value || globalTaAktif;
+      const wali = document.getElementById('inputWaliKelas').value.trim();
+      const statusEl = document.getElementById('statusKelas');
+
+      if (!kelas) {
+        statusEl.style.color = '#dc3545';
+        statusEl.textContent = '⚠️ Nama Kelas wajib diisi!';
+        return;
+      }
+
+      statusEl.style.color = '#0f5132';
+      statusEl.textContent = 'Menyimpan & menyinkronkan data kelas...';
+
+      const res = await callApi({
+        action: 'simpanKelas',
+        id: dbId ? Number(dbId) : null,
+        idkelas: idkelas,
+        kelas: kelas,
+        tahun_ajaran: ta,
+        wali_kelas: wali
+      });
+
+      if (res && res.ok) {
+        statusEl.style.color = '#198754';
+        statusEl.textContent = '✅ ' + res.message;
+        resetFormKelas();
+        await muatSemuaData();
+      } else {
+        statusEl.style.color = '#dc3545';
+        statusEl.textContent = '❌ ' + ((res && res.message) || 'Gagal menyimpan data kelas.');
+      }
+    }
+
+    async function hapusKelas(dbId, namaKelas) {
+      if (!confirm(`Hapus kelas "${namaKelas}"? Data siswa tetap tersimpan di master siswa namun status kelasnya akan dikosongkan.`)) return;
+      const res = await callApi({ action: 'hapusKelas', id: dbId });
+      if (res && res.ok) {
+        await muatSemuaData();
+      } else {
+        alert((res && res.message) || 'Gagal menghapus kelas.');
+      }
+    }
+
+    // Modal Kelola Anggota Siswa
+    function bukaModalAnggota(dbId) {
+      const k = globalKelasList.find(x => x.id === dbId);
+      if (!k) return;
+      modalTargetKelas = k;
+      selectedSiswaSet = new Set((k.daftar_siswa || []).map(s => String(s.id)));
+
+      document.getElementById('modalTitle').textContent = `👥 Anggota Kelas: ${k.kelas} (${k.idkelas})`;
+      document.getElementById('modalSub').textContent = `Tahun Ajaran ${k.tahun_ajaran} — Centang siswa untuk dimasukkan, atau hilangkan centang untuk mengeluarkan.`;
+      document.getElementById('cariSiswaModal').value = '';
+      renderDaftarCheckboxSiswa();
+      document.getElementById('modalAnggota').classList.add('open');
+    }
+
+    function tutupModalAnggota() {
+      document.getElementById('modalAnggota').classList.remove('open');
+      modalTargetKelas = null;
+    }
+
+    function toggleSiswaSelection(sid) {
+      if (selectedSiswaSet.has(sid)) {
+        selectedSiswaSet.delete(sid);
+      } else {
+        selectedSiswaSet.add(sid);
+      }
+      document.getElementById('infoTerpilih').textContent = `${selectedSiswaSet.size} siswa dipilih`;
+    }
+
+    function renderDaftarCheckboxSiswa() {
+      const keyword = document.getElementById('cariSiswaModal').value.trim().toLowerCase();
+      const container = document.getElementById('modalBodySiswa');
+      document.getElementById('infoTerpilih').textContent = `${selectedSiswaSet.size} siswa dipilih`;
+
+      const filtered = globalSemuaSiswa.filter(s =>
+        !keyword ||
+        (s.nama || '').toLowerCase().includes(keyword) ||
+        (s.id || '').toLowerCase().includes(keyword) ||
+        (s.kelas || '').toLowerCase().includes(keyword)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="text-align:center; color:#64748b; padding:20px;">Tidak ada siswa yang sesuai pencarian.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => {
+        const sid = String(s.id);
+        const isChecked = selectedSiswaSet.has(sid);
+        const kelasSaatIni = s.kelas
+          ? `<span class="pill">${s.kelas}</span>`
+          : '<span style="font-size:11px; color:#94a3b8;">Belum masuk kelas</span>';
+        return `
+          <label class="student-check-row">
+            <div class="student-check-left">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSiswaSelection('${sid.replace(/'/g, "\\'")}')">
+              <div>
+                <div style="font-weight:700; font-size:13px;">${s.nama}</div>
+                <div style="font-size:11px; color:#64748b;">ID: ${sid}</div>
+              </div>
+            </div>
+            <div>${kelasSaatIni}</div>
+          </label>
+        `;
+      }).join('');
+    }
+
+    async function simpanAnggotaKelas() {
+      if (!modalTargetKelas) return;
+      const btn = document.getElementById('btnSimpanAnggota');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        const res = await callApi({
+          action: 'aturAnggotaKelas',
+          idkelas: modalTargetKelas.idkelas,
+          kelas: modalTargetKelas.kelas,
+          tahun_ajaran: modalTargetKelas.tahun_ajaran,
+          siswa_ids: Array.from(selectedSiswaSet)
+        });
+        if (res && res.ok) {
+          tutupModalAnggota();
+          await muatSemuaData();
+        } else {
+          alert((res && res.message) || 'Gagal menyimpan anggota kelas.');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan Anggota Kelas';
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'index.html';
+    }
+
+    window.onload = muatSemuaData;
+  </script>
+</body>
+</html>
