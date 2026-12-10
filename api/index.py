@@ -162,7 +162,7 @@ def kumpulkan_semua_siswa():
     except Exception:
         pass
 
-    # 3. Selalu gabungkan daftar unik siswa dari binailmu_absensi_siswa (sumber utama rekapan)
+    # 3. Selalu gabungkan daftar unik siswa dari binailmu_absensi_siswa
     try:
         a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
         for a in (a_res.data or []):
@@ -405,6 +405,50 @@ async def api_handler(request: Request):
             filtered.sort(key=lambda x: (x["id"].lower(), x["nama"].lower()))
             return {"ok": True, "data": filtered}
 
+        elif action == "getAbsensiSiswaPerHari":
+            tgl = extract_date_only(payload.get("tanggal") or today_str())
+            kelas_raw = str(payload.get("kelas") or "").strip()
+            kelas_low = kelas_raw.lower()
+
+            semua = kumpulkan_semua_siswa()
+            if kelas_low:
+                siswa_kelas = [s for s in semua if s.get("kelas", "").strip().lower() == kelas_low]
+            else:
+                siswa_kelas = semua
+            siswa_kelas.sort(key=lambda x: (x["id"].lower(), x["nama"].lower()))
+
+            res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
+            status_map: Dict[str, str] = {}
+            for r in (res.data or []):
+                if extract_date_only(r.get("tanggal")) != tgl:
+                    continue
+                if kelas_low and str(r.get("kelas") or "").strip().lower() != kelas_low:
+                    continue
+                sid = str(
+                    r.get("id_target")
+                    or r.get("id_siswa")
+                    or r.get("user_code")
+                    or r.get("nama")
+                    or ""
+                ).strip().lower()
+                if sid:
+                    status_map[sid] = str(r.get("status") or "H").strip().upper()
+
+            hasil = []
+            for s in siswa_kelas:
+                sid = s["id"]
+                st = status_map.get(sid.lower()) or status_map.get(s["nama"].lower()) or "A"
+                hasil.append({
+                    "id": sid,
+                    "id_siswa": sid,
+                    "id_target": sid,
+                    "nama": s["nama"],
+                    "kelas": s["kelas"] or kelas_raw,
+                    "status": st,
+                })
+
+            return {"ok": True, "data": hasil}
+
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
             row = {
@@ -465,7 +509,6 @@ async def api_handler(request: Request):
 
             cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
 
-            # Cari baris existing di tanggal tersebut (baik format YYYY-MM-DD maupun timestamp ISO)
             all_rows = supabase.table(absen_table).select("*").eq(id_col, target_id).execute().data or []
             matched_row_id = None
             for r in all_rows:
@@ -491,16 +534,17 @@ async def api_handler(request: Request):
 
             return {"ok": True, "message": f"Presensi {nama or target_id} tercatat ({status}) pukul {jam}"}
 
-        elif action == "simpanAbsensiMassal":
+        elif action in ("simpanAbsensiMassal", "simpanAbsensiSiswaPerHari", "simpanAbsensiKelas", "updateAbsensiSiswa"):
             tgl = extract_date_only(payload.get("tanggal") or today_str())
             jam = str(payload.get("jam") or time_str()).strip()
-            items: List[Dict[str, Any]] = payload.get("data") or []
+            kelas_default = str(payload.get("kelas") or "").strip()
+            items: List[Dict[str, Any]] = payload.get("data") or payload.get("absensi") or payload.get("siswa") or []
             cols, id_col, jam_col = detect_table_schema(TBL_ABSENSI_SISWA, False)
 
             existing_all = supabase.table(TBL_ABSENSI_SISWA).select("*").execute().data or []
 
             for item in items:
-                target_id = str(item.get("id") or item.get("id_target") or "").strip()
+                target_id = str(item.get("id") or item.get("id_target") or item.get("id_siswa") or "").strip()
                 matched_row_id = None
                 for r in existing_all:
                     r_id = str(r.get(id_col) or r.get("id_target") or r.get("id_siswa") or "").strip()
@@ -517,7 +561,7 @@ async def api_handler(request: Request):
                     "keterangan": item.get("keterangan", "Input Guru"),
                 }
                 if not cols or "kelas" in cols:
-                    row["kelas"] = item.get("kelas", "")
+                    row["kelas"] = item.get("kelas") or kelas_default
 
                 if matched_row_id is not None:
                     supabase.table(TBL_ABSENSI_SISWA).update(row).eq("id", matched_row_id).execute()
