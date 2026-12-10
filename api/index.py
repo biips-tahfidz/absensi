@@ -96,30 +96,58 @@ def detect_table_schema(table_name: str, is_guru: bool):
     return cols, id_col, jam_col
 
 
-def kumpulkan_semua_siswa() -> List[Dict[str, str]]:
-    """Mengumpulkan data master siswa dari berbagai kemungkinan tabel Supabase."""
+def kumpulkan_semua_siswa():
+    """Mengumpulkan data master siswa dari berbagai kemungkinan tabel Supabase beserta info diagnostik."""
     semua: List[Dict[str, str]] = []
     seen_ids = set()
+    diagnostik: List[str] = []
+
+    kandidat_tabel = [
+        TBL_SISWA,
+        "binailmu_students",
+        "binailmu_murid",
+        "binailmu_master_siswa",
+        "binailmu_data_siswa",
+        "binailmu_kelas",
+        "siswa",
+        "students",
+        "murid",
+    ]
 
     # 1. Cek semua kemungkinan nama tabel master siswa
-    for tbl_candidate in (TBL_SISWA, "binailmu_master_siswa", "binailmu_data_siswa", "siswa"):
+    for tbl_candidate in kandidat_tabel:
         try:
             res = supabase.table(tbl_candidate).select("*").execute()
-            for r in (res.data or []):
+            rows = res.data or []
+            diagnostik.append(f"{tbl_candidate}: {len(rows)} baris")
+            for r in rows:
                 r_low = {str(k).strip().lower(): v for k, v in r.items()}
                 sid = str(
                     r_low.get("id_siswa")
                     or r_low.get("nis")
                     or r_low.get("user_code")
+                    or r_low.get("kode_siswa")
                     or r_low.get("id")
                     or ""
                 ).strip()
-                nama = str(r_low.get("nama") or r_low.get("nama_siswa") or r_low.get("nama_lengkap") or "").strip()
-                kelas = str(r_low.get("kelas") or r_low.get("rombel") or r_low.get("kelompok") or "").strip()
-                if nama and sid.lower() not in seen_ids:
-                    seen_ids.add(sid.lower())
+                nama = str(
+                    r_low.get("nama")
+                    or r_low.get("nama_siswa")
+                    or r_low.get("nama_lengkap")
+                    or r_low.get("name")
+                    or ""
+                ).strip()
+                kelas = str(
+                    r_low.get("kelas")
+                    or r_low.get("nama_kelas")
+                    or r_low.get("rombel")
+                    or r_low.get("kelompok")
+                    or ""
+                ).strip()
+                if nama and (sid or nama).lower() not in seen_ids:
+                    seen_ids.add((sid or nama).lower())
                     semua.append({
-                        "id": sid,
+                        "id": sid or nama,
                         "nama": nama,
                         "kelas": kelas,
                         "nis": str(r_low.get("nis") or sid).strip(),
@@ -132,10 +160,13 @@ def kumpulkan_semua_siswa() -> List[Dict[str, str]]:
     # 2. Cek tabel binailmu_users untuk akun dengan role Siswa / Murid
     try:
         u_res = supabase.table(TBL_USERS).select("*").execute()
-        for u in (u_res.data or []):
+        u_rows = u_res.data or []
+        roles_found = sorted({str(u.get("role") or "") for u in u_rows})
+        diagnostik.append(f"{TBL_USERS}: {len(u_rows)} baris (roles: {roles_found})")
+        for u in u_rows:
             u_low = {str(k).strip().lower(): v for k, v in u.items()}
             role_str = str(u_low.get("role") or "").strip().lower()
-            if "siswa" in role_str or "murid" in role_str:
+            if "siswa" in role_str or "murid" in role_str or "student" in role_str:
                 sid = str(u_low.get("user_code") or u_low.get("id_siswa") or u_low.get("id") or "").strip()
                 nama = str(u_low.get("nama") or "").strip()
                 kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
@@ -149,14 +180,16 @@ def kumpulkan_semua_siswa() -> List[Dict[str, str]]:
                         "nama_ortu": "",
                         "no_wa": "",
                     })
-    except Exception:
-        pass
+    except Exception as e:
+        diagnostik.append(f"{TBL_USERS} error: {e}")
 
     # 3. Fallback: ambil daftar unik siswa dari riwayat binailmu_absensi_siswa
-    if len(semua) == 0:
-        try:
-            a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
-            for a in (a_res.data or []):
+    try:
+        a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
+        a_rows = a_res.data or []
+        diagnostik.append(f"{TBL_ABSENSI_SISWA}: {len(a_rows)} baris")
+        if len(semua) == 0:
+            for a in a_rows:
                 a_low = {str(k).strip().lower(): v for k, v in a.items()}
                 sid = str(
                     a_low.get("id_target")
@@ -177,10 +210,10 @@ def kumpulkan_semua_siswa() -> List[Dict[str, str]]:
                         "nama_ortu": "",
                         "no_wa": "",
                     })
-        except Exception:
-            pass
+    except Exception as e:
+        diagnostik.append(f"{TBL_ABSENSI_SISWA} error: {e}")
 
-    return semua
+    return semua, " | ".join(diagnostik)
 
 
 # ==========================================================
@@ -382,19 +415,19 @@ async def api_handler(request: Request):
         # D. DATA SISWA, GURU & KELAS
         # --------------------------------------------------
         elif action == "getDaftarKelas":
-            semua = kumpulkan_semua_siswa()
+            semua, diag = kumpulkan_semua_siswa()
             kelas_set = sorted({s["kelas"] for s in semua if s.get("kelas")})
-            return {"ok": True, "kelas": kelas_set}
+            return {"ok": True, "kelas": kelas_set, "debug": diag}
 
         elif action == "getSiswa":
             kelas = str(payload.get("kelas") or "").strip().lower()
-            semua = kumpulkan_semua_siswa()
+            semua, diag = kumpulkan_semua_siswa()
             if kelas:
                 filtered = [s for s in semua if s.get("kelas", "").strip().lower() == kelas]
             else:
                 filtered = semua
             filtered.sort(key=lambda x: x["nama"].lower())
-            return {"ok": True, "data": filtered}
+            return {"ok": True, "data": filtered, "debug": diag}
 
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
