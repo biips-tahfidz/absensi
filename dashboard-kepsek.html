@@ -37,7 +37,6 @@
       margin: 0 auto;
     }
 
-    /* Header Banner */
     .top-banner {
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
       color: var(--white);
@@ -109,7 +108,6 @@
       color: var(--white);
     }
 
-    /* 4 Kartu Statistik */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -154,7 +152,6 @@
       color: var(--text-muted);
     }
 
-    /* Menu Navigasi Cepat */
     .quick-nav {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -183,7 +180,6 @@
       transform: translateY(-1px);
     }
 
-    /* Card Tabel Absensi Guru */
     .panel-card {
       background: var(--white);
       border-radius: 18px;
@@ -364,6 +360,7 @@
 
     <!-- Navigasi Modul -->
     <div class="quick-nav">
+      <a href="dashboard-kelas.html" class="nav-tile">🏫 Kelola Kelas & Tahun Ajaran</a>
       <a href="dashboard-user.html" class="nav-tile">👤 Manajemen User & Face ID</a>
       <a href="dashboard-guru.html" class="nav-tile">📋 Input Absensi Kelas</a>
       <a href="dashboard-export.html" class="nav-tile">📊 Rekap & Export Laporan</a>
@@ -419,9 +416,7 @@
 
   <script>
     const BACKEND_URL = "/api";
-    let daftarGuruGlobal = [];
 
-    // Cek sesi login
     const token = localStorage.getItem('auth_token');
     const userNama = localStorage.getItem('user_nama') || 'Kepala Sekolah';
     if (!token) {
@@ -429,7 +424,6 @@
     }
     document.getElementById('userNameLabel').textContent = userNama;
 
-    // Set tanggal hari ini (WIB)
     function getTodayWIB() {
       const now = new Date();
       const wib = new Date(now.getTime() + (7 * 60 * 60 * 1000));
@@ -453,27 +447,22 @@
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">Memuat data dari Supabase...</td></tr>';
 
       try {
-        // 1. Ambil daftar user (filter Guru & Kepala Sekolah)
         const resUsers = await callApi({ action: 'getUsers' });
         const allUsers = (resUsers && resUsers.ok && Array.isArray(resUsers.data)) ? resUsers.data : [];
         const guruList = allUsers.filter(u => {
           const r = (u.role || '').toLowerCase();
           return r.includes('guru') || r.includes('kepala') || r.includes('staf');
         });
-        daftarGuruGlobal = guruList;
 
-        // 2. Ambil absensi guru pada tanggal terpilih
         const resAbsenGuru = await callApi({ action: 'getAbsensiHarian', tanggal: tgl, tipe: 'Guru' });
         const absenGuruList = (resAbsenGuru && resAbsenGuru.ok && Array.isArray(resAbsenGuru.data)) ? resAbsenGuru.data : [];
 
-        // 3. Ambil daftar siswa & absensi siswa pada tanggal terpilih
         const resSiswa = await callApi({ action: 'getSiswa' });
         const totalSiswa = (resSiswa && resSiswa.ok && Array.isArray(resSiswa.data)) ? resSiswa.data.length : 0;
 
         const resAbsenSiswa = await callApi({ action: 'getAbsensiHarian', tanggal: tgl, tipe: 'Siswa' });
         const absenSiswaList = (resAbsenSiswa && resAbsenSiswa.ok && Array.isArray(resAbsenSiswa.data)) ? resAbsenSiswa.data : [];
 
-        // Hitung statistik kartu atas
         const guruHadir = absenGuruList.filter(a => (a.status || '').toUpperCase() === 'H').length;
         const guruTidakHadir = Math.max(0, guruList.length - guruHadir);
 
@@ -490,7 +479,6 @@
         document.getElementById('statSiswaAbsen').textContent = siswaTidakHadir;
         document.getElementById('descSiswaAbsen').textContent = `Belum absen / izin / sakit`;
 
-        // Render tabel guru
         if (guruList.length === 0) {
           tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Belum ada data Guru di tabel binailmu_users.</td></tr>';
           return;
