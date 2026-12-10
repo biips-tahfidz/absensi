@@ -96,6 +96,93 @@ def detect_table_schema(table_name: str, is_guru: bool):
     return cols, id_col, jam_col
 
 
+def kumpulkan_semua_siswa() -> List[Dict[str, str]]:
+    """Mengumpulkan data master siswa dari berbagai kemungkinan tabel Supabase."""
+    semua: List[Dict[str, str]] = []
+    seen_ids = set()
+
+    # 1. Cek semua kemungkinan nama tabel master siswa
+    for tbl_candidate in (TBL_SISWA, "binailmu_master_siswa", "binailmu_data_siswa", "siswa"):
+        try:
+            res = supabase.table(tbl_candidate).select("*").execute()
+            for r in (res.data or []):
+                r_low = {str(k).strip().lower(): v for k, v in r.items()}
+                sid = str(
+                    r_low.get("id_siswa")
+                    or r_low.get("nis")
+                    or r_low.get("user_code")
+                    or r_low.get("id")
+                    or ""
+                ).strip()
+                nama = str(r_low.get("nama") or r_low.get("nama_siswa") or r_low.get("nama_lengkap") or "").strip()
+                kelas = str(r_low.get("kelas") or r_low.get("rombel") or r_low.get("kelompok") or "").strip()
+                if nama and sid.lower() not in seen_ids:
+                    seen_ids.add(sid.lower())
+                    semua.append({
+                        "id": sid,
+                        "nama": nama,
+                        "kelas": kelas,
+                        "nis": str(r_low.get("nis") or sid).strip(),
+                        "nama_ortu": str(r_low.get("nama_ortu") or r_low.get("orang_tua") or "").strip(),
+                        "no_wa": str(r_low.get("no_wa") or r_low.get("wa") or "").strip(),
+                    })
+        except Exception:
+            pass
+
+    # 2. Cek tabel binailmu_users untuk akun dengan role Siswa / Murid
+    try:
+        u_res = supabase.table(TBL_USERS).select("*").execute()
+        for u in (u_res.data or []):
+            u_low = {str(k).strip().lower(): v for k, v in u.items()}
+            role_str = str(u_low.get("role") or "").strip().lower()
+            if "siswa" in role_str or "murid" in role_str:
+                sid = str(u_low.get("user_code") or u_low.get("id_siswa") or u_low.get("id") or "").strip()
+                nama = str(u_low.get("nama") or "").strip()
+                kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
+                if nama and sid.lower() not in seen_ids:
+                    seen_ids.add(sid.lower())
+                    semua.append({
+                        "id": sid,
+                        "nama": nama,
+                        "kelas": kelas,
+                        "nis": sid,
+                        "nama_ortu": "",
+                        "no_wa": "",
+                    })
+    except Exception:
+        pass
+
+    # 3. Fallback: ambil daftar unik siswa dari riwayat binailmu_absensi_siswa
+    if len(semua) == 0:
+        try:
+            a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
+            for a in (a_res.data or []):
+                a_low = {str(k).strip().lower(): v for k, v in a.items()}
+                sid = str(
+                    a_low.get("id_target")
+                    or a_low.get("id_siswa")
+                    or a_low.get("user_code")
+                    or ""
+                ).strip()
+                nama = str(a_low.get("nama") or a_low.get("nama_siswa") or "").strip()
+                kelas = str(a_low.get("kelas") or "").strip()
+                key = (sid or nama).lower()
+                if nama and key not in seen_ids:
+                    seen_ids.add(key)
+                    semua.append({
+                        "id": sid or nama,
+                        "nama": nama,
+                        "kelas": kelas,
+                        "nis": sid,
+                        "nama_ortu": "",
+                        "no_wa": "",
+                    })
+        except Exception:
+            pass
+
+    return semua
+
+
 # ==========================================================
 # 3. ENDPOINT STATUS API (GET /api)
 # ==========================================================
@@ -295,71 +382,19 @@ async def api_handler(request: Request):
         # D. DATA SISWA, GURU & KELAS
         # --------------------------------------------------
         elif action == "getDaftarKelas":
-            kelas_set = set()
-            # 1. Cek dari tabel binailmu_siswa / siswa
-            try:
-                res = safe_select(TBL_SISWA, "siswa")
-                for r in (res.data or []):
-                    if r.get("kelas"):
-                        kelas_set.add(str(r["kelas"]).strip())
-            except Exception:
-                pass
-
-            # 2. Cek juga dari tabel binailmu_users (role Siswa -> kolom kelas atau id_terkait)
-            try:
-                u_res = supabase.table(TBL_USERS).select("*").execute()
-                for u in (u_res.data or []):
-                    if str(u.get("role") or "").strip().lower() == "siswa":
-                        k = u.get("kelas") or u.get("id_terkait") or ""
-                        if k:
-                            kelas_set.add(str(k).strip())
-            except Exception:
-                pass
-
-            return {"ok": True, "kelas": sorted(kelas_set)}
+            semua = kumpulkan_semua_siswa()
+            kelas_set = sorted({s["kelas"] for s in semua if s.get("kelas")})
+            return {"ok": True, "kelas": kelas_set}
 
         elif action == "getSiswa":
             kelas = str(payload.get("kelas") or "").strip().lower()
-            hasil_siswa = []
-
-            # 1. Ambil dari tabel binailmu_siswa / siswa jika ada
-            try:
-                res = safe_select(TBL_SISWA, "siswa")
-                for r in (res.data or []):
-                    k_val = str(r.get("kelas") or "").strip()
-                    if not kelas or k_val.lower() == kelas:
-                        hasil_siswa.append({
-                            "id": r.get("id_siswa") or r.get("nis") or r.get("user_code") or str(r.get("id") or ""),
-                            "nama": r.get("nama") or "",
-                            "kelas": k_val,
-                            "nis": r.get("nis") or "",
-                            "nama_ortu": r.get("nama_ortu") or "",
-                            "no_wa": r.get("no_wa") or "",
-                        })
-            except Exception:
-                pass
-
-            # 2. Jika kosong, ambil dari tabel binailmu_users yang role-nya 'Siswa'
-            if len(hasil_siswa) == 0:
-                try:
-                    u_res = supabase.table(TBL_USERS).select("*").order("nama").execute()
-                    for u in (u_res.data or []):
-                        if str(u.get("role") or "").strip().lower() == "siswa":
-                            k_val = str(u.get("kelas") or u.get("id_terkait") or "").strip()
-                            if not kelas or k_val.lower() == kelas:
-                                hasil_siswa.append({
-                                    "id": u.get("user_code") or str(u.get("id") or ""),
-                                    "nama": u.get("nama") or "",
-                                    "kelas": k_val,
-                                    "nis": u.get("user_code") or "",
-                                    "nama_ortu": "",
-                                    "no_wa": "",
-                                })
-                except Exception:
-                    pass
-
-            hasil_siswa.sort(key=lambda x: x["nama"].lower())
-            return {"ok": True, "data": hasil_siswa}
+            semua = kumpulkan_semua_siswa()
+            if kelas:
+                filtered = [s for s in semua if s.get("kelas", "").strip().lower() == kelas]
+            else:
+                filtered = semua
+            filtered.sort(key=lambda x: x["nama"].lower())
+            return {"ok": True, "data": filtered}
 
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
