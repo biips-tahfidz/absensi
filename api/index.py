@@ -128,17 +128,37 @@ async def api_handler(request: Request):
 
             res = supabase.table("users").select("*").execute()
             users = res.data or []
+
+            if len(users) == 0:
+                return {"ok": False, "message": "Tabel 'users' di Supabase kosong (0 baris)."}
+
             matched = None
+            email_found = False
+            sample_cols = list(users[0].keys())
 
             for u in users:
-                u_low = {str(k).lower(): v for k, v in u.items()}
-                u_email = str(u_low.get("email") or u_low.get("username") or "").strip().lower()
-                u_nama = str(u_low.get("nama") or u_low.get("name") or "").strip().lower()
-                u_id = str(u_low.get("id") or u_low.get("id_user") or "").strip().lower()
+                u_low = {str(k).strip().lower(): v for k, v in u.items()}
+                candidates = [
+                    str(u_low.get("email") or "").strip().lower(),
+                    str(u_low.get("username") or "").strip().lower(),
+                    str(u_low.get("nama") or "").strip().lower(),
+                    str(u_low.get("name") or "").strip().lower(),
+                    str(u_low.get("id") or "").strip().lower(),
+                    str(u_low.get("id_user") or "").strip().lower(),
+                ]
 
-                if identifier and identifier in (u_email, u_nama, u_id):
-                    raw_pin = u_low.get("pin") or u_low.get("password") or u_low.get("pin_hash") or ""
-                    stored_pin = str(raw_pin).strip()
+                if identifier and identifier in candidates:
+                    email_found = True
+                    raw_pin = (
+                        u_low.get("pin")
+                        if u_low.get("pin") is not None
+                        else u_low.get("password")
+                        if u_low.get("password") is not None
+                        else u_low.get("pin_hash")
+                        if u_low.get("pin_hash") is not None
+                        else u_low.get("kode_pin")
+                    )
+                    stored_pin = str(raw_pin if raw_pin is not None else "").strip()
                     if stored_pin.endswith(".0"):
                         stored_pin = stored_pin[:-2]
 
@@ -147,9 +167,15 @@ async def api_handler(request: Request):
                         break
 
             if not matched:
-                if len(users) == 0:
-                    return {"ok": False, "message": "Tabel 'users' di Supabase masih kosong (0 baris)."}
-                return {"ok": False, "message": "Email/Username atau PIN tidak sesuai!"}
+                if not email_found:
+                    return {
+                        "ok": False,
+                        "message": f"Email '{identifier}' tidak ditemukan di {len(users)} baris tabel users. Kolom terbaca: {sample_cols}",
+                    }
+                return {
+                    "ok": False,
+                    "message": f"Email '{identifier}' ditemukan, tetapi PIN tidak cocok! Periksa kolom PIN di Supabase (kolom: {sample_cols}).",
+                }
 
             token = secrets.token_hex(24)
             return {
