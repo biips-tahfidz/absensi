@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import hashlib
 import secrets
@@ -38,6 +39,8 @@ TBL_USERS = "binailmu_users"
 TBL_ABSENSI_SISWA = "binailmu_absensi_siswa"
 TBL_ABSENSI_GURU = "binailmu_absensi_guru"
 TBL_SISWA = "binailmu_siswa"
+TBL_KELAS = "binailmu_kelas"
+TBL_TAHUN_AJARAN = "binailmu_tahun_ajaran"
 TBL_KALENDER = "binailmu_kalender"
 TBL_PENGATURAN = "binailmu_pengaturan"
 
@@ -66,7 +69,6 @@ def hash_pin(pin: str) -> str:
 
 
 def safe_select(primary_table: str, fallback_table: str):
-    """Membaca dari tabel berawalan binailmu_, fallback ke nama umum jika belum ada."""
     try:
         return supabase.table(primary_table).select("*").execute()
     except Exception:
@@ -74,21 +76,35 @@ def safe_select(primary_table: str, fallback_table: str):
 
 
 def extract_date_only(raw_tgl: Any) -> str:
-    """Mengambil YYYY-MM-DD baik dari string '2026-12-10' maupun timestamp '2026-12-01T22:22:09+00:00'."""
     s = str(raw_tgl or "").strip()
     if len(s) >= 10:
         return s[:10]
     return s
 
 
-def detect_table_schema(table_name: str, is_guru: bool):
-    """Mendeteksi nama kolom ID dan jam pada tabel absensi Supabase."""
+def get_tahun_ajaran_terakhir() -> str:
+    """Mengambil tahun ajaran terakhir yang dibuat sebagai default sistem."""
     try:
-        sample_res = supabase.table(table_name).select("*").limit(1).execute()
-        cols = set(sample_res.data[0].keys()) if sample_res.data else set()
+        res = supabase.table(TBL_TAHUN_AJARAN).select("*").order("id", desc=True).limit(1).execute()
+        if res.data and res.data[0].get("tahun_ajaran"):
+            return str(res.data[0]["tahun_ajaran"]).strip()
     except Exception:
-        cols = set()
+        pass
+    return "2026/2027"
 
+
+def get_table_columns(table_name: str) -> set:
+    try:
+        sample = supabase.table(table_name).select("*").limit(1).execute()
+        if sample.data:
+            return set(sample.data[0].keys())
+    except Exception:
+        pass
+    return set()
+
+
+def detect_table_schema(table_name: str, is_guru: bool):
+    cols = get_table_columns(table_name)
     id_col = "id_target"
     if cols:
         if "id_target" in cols:
@@ -104,41 +120,70 @@ def detect_table_schema(table_name: str, is_guru: bool):
     return cols, id_col, jam_col
 
 
-def kumpulkan_semua_siswa():
-    """Menggabungkan daftar siswa dari master tabel, binailmu_users, dan riwayat binailmu_absensi_siswa."""
-    semua: List[Dict[str, str]] = []
+def cari_info_kelas(nama_kelas: str, tahun_ajaran_default: str) -> Dict[str, str]:
+    """Mencari idkelas dan tahun_ajaran berdasarkan nama kelas."""
+    k_clean = str(nama_kelas or "").strip()
+    if not k_clean:
+        return {"idkelas": "", "kelas": "", "tahun_ajaran": tahun_ajaran_default}
+    try:
+        res = supabase.table(TBL_KELAS).select("*").order("id", desc=True).execute()
+        for r in (res.data or []):
+            if str(r.get("kelas") or "").strip().lower() == k_clean.lower():
+                return {
+                    "idkelas": str(r.get("idkelas") or "").strip(),
+                    "kelas": str(r.get("kelas") or k_clean).strip(),
+                    "tahun_ajaran": str(r.get("tahun_ajaran") or tahun_ajaran_default).strip(),
+                }
+    except Exception:
+        pass
+    slug = re.sub(r"[^a-zA-Z0-9]+", "", k_clean).upper()
+    return {
+        "idkelas": f"KLS-{slug}",
+        "kelas": k_clean,
+        "tahun_ajaran": tahun_ajaran_default,
+    }
+
+
+def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
+    """Menggabungkan daftar siswa utama dari public.binailmu_siswa dan tabel pendukung."""
+    semua: List[Dict[str, Any]] = []
     seen_keys = set()
+    ta_default = get_tahun_ajaran_terakhir()
 
-    # 1. Cek tabel master siswa jika tersedia
-    for tbl_candidate in (TBL_SISWA, "binailmu_master_siswa", "binailmu_data_siswa", "siswa"):
-        try:
-            res = supabase.table(tbl_candidate).select("*").execute()
-            for r in (res.data or []):
-                r_low = {str(k).strip().lower(): v for k, v in r.items()}
-                sid = str(
-                    r_low.get("id_siswa")
-                    or r_low.get("nis")
-                    or r_low.get("user_code")
-                    or r_low.get("id")
-                    or ""
-                ).strip()
-                nama = str(r_low.get("nama") or r_low.get("nama_siswa") or r_low.get("nama_lengkap") or "").strip()
-                kelas = str(r_low.get("kelas") or r_low.get("rombel") or "").strip()
-                key = f"{kelas.lower()}_{(sid or nama).lower()}"
-                if nama and key not in seen_keys:
-                    seen_keys.add(key)
-                    semua.append({
-                        "id": sid or nama,
-                        "nama": nama,
-                        "kelas": kelas,
-                        "nis": str(r_low.get("nis") or sid).strip(),
-                        "nama_ortu": str(r_low.get("nama_ortu") or "").strip(),
-                        "no_wa": str(r_low.get("no_wa") or "").strip(),
-                    })
-        except Exception:
-            pass
+    # 1. Sumber utama: public.binailmu_siswa
+    try:
+        res = supabase.table(TBL_SISWA).select("*").order("nama").execute()
+        for r in (res.data or []):
+            r_low = {str(k).strip().lower(): v for k, v in r.items()}
+            sid = str(
+                r_low.get("id_siswa")
+                or r_low.get("nis")
+                or r_low.get("user_code")
+                or r_low.get("id")
+                or ""
+            ).strip()
+            nama = str(r_low.get("nama") or r_low.get("nama_siswa") or "").strip()
+            kelas = str(r_low.get("kelas") or "").strip()
+            idkelas = str(r_low.get("idkelas") or "").strip()
+            ta = str(r_low.get("tahun_ajaran") or ta_default).strip()
+            key = (sid or nama).lower()
+            if nama and key not in seen_keys:
+                seen_keys.add(key)
+                semua.append({
+                    "db_id": r.get("id"),
+                    "id": sid or str(r.get("id") or ""),
+                    "nama": nama,
+                    "kelas": kelas,
+                    "idkelas": idkelas,
+                    "tahun_ajaran": ta,
+                    "nis": str(r_low.get("nis") or sid).strip(),
+                    "nama_ortu": str(r_low.get("nama_ortu") or "").strip(),
+                    "no_wa": str(r_low.get("no_wa") or "").strip(),
+                })
+    except Exception:
+        pass
 
-    # 2. Cek tabel binailmu_users untuk akun dengan role Siswa / Murid
+    # 2. Sumber pelengkap: binailmu_users (role Siswa)
     try:
         u_res = supabase.table(TBL_USERS).select("*").execute()
         for u in (u_res.data or []):
@@ -148,13 +193,16 @@ def kumpulkan_semua_siswa():
                 sid = str(u_low.get("user_code") or u_low.get("id_siswa") or u_low.get("id") or "").strip()
                 nama = str(u_low.get("nama") or "").strip()
                 kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
-                key = f"{kelas.lower()}_{(sid or nama).lower()}"
+                key = (sid or nama).lower()
                 if nama and key not in seen_keys:
                     seen_keys.add(key)
                     semua.append({
+                        "db_id": None,
                         "id": sid,
                         "nama": nama,
                         "kelas": kelas,
+                        "idkelas": "",
+                        "tahun_ajaran": ta_default,
                         "nis": sid,
                         "nama_ortu": "",
                         "no_wa": "",
@@ -162,7 +210,7 @@ def kumpulkan_semua_siswa():
     except Exception:
         pass
 
-    # 3. Selalu gabungkan daftar unik siswa dari binailmu_absensi_siswa
+    # 3. Sumber pelengkap: riwayat binailmu_absensi_siswa
     try:
         a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
         for a in (a_res.data or []):
@@ -175,13 +223,16 @@ def kumpulkan_semua_siswa():
             ).strip()
             nama = str(a_low.get("nama") or a_low.get("nama_siswa") or "").strip()
             kelas = str(a_low.get("kelas") or "").strip()
-            key = f"{kelas.lower()}_{(sid or nama).lower()}"
+            key = (sid or nama).lower()
             if nama and key not in seen_keys:
                 seen_keys.add(key)
                 semua.append({
+                    "db_id": None,
                     "id": sid or nama,
                     "nama": nama,
                     "kelas": kelas,
+                    "idkelas": str(a_low.get("idkelas") or "").strip(),
+                    "tahun_ajaran": str(a_low.get("tahun_ajaran") or ta_default).strip(),
                     "nis": sid,
                     "nama_ortu": "",
                     "no_wa": "",
@@ -204,7 +255,7 @@ async def api_status():
         "service": "API Absensi Sekolah Bina Ilmu Blora (Unified)",
         "supabase_url_terdeteksi": bool(SUPABASE_URL),
         "supabase_key_terdeteksi": bool(SUPABASE_KEY),
-        "tabel_aktif": [TBL_USERS, TBL_ABSENSI_SISWA, TBL_ABSENSI_GURU],
+        "tahun_ajaran_aktif": get_tahun_ajaran_terakhir(),
         "waktu_wib": now_wib().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
@@ -240,6 +291,7 @@ async def api_handler(request: Request):
             except Exception:
                 res = supabase.table("pengaturan").select("*").limit(1).execute()
             data = res.data[0] if res.data else {}
+            data["tahun_ajaran_aktif"] = get_tahun_ajaran_terakhir()
             return {"ok": True, "data": data}
 
         elif action == "simpanPengaturan":
@@ -261,7 +313,221 @@ async def api_handler(request: Request):
             return {"ok": True, "message": "Pengaturan sekolah berhasil disimpan!"}
 
         # --------------------------------------------------
-        # B. AUTENTIKASI (LOGIN PIN & FACE RECOGNITION)
+        # B. MANAJEMEN TAHUN AJARAN
+        # --------------------------------------------------
+        elif action == "getTahunAjaran":
+            res = supabase.table(TBL_TAHUN_AJARAN).select("*").order("id", desc=True).execute()
+            rows = res.data or []
+            ta_terakhir = rows[0]["tahun_ajaran"] if rows else "2026/2027"
+            return {"ok": True, "data": rows, "tahun_ajaran_terakhir": ta_terakhir}
+
+        elif action == "simpanTahunAjaran":
+            ta = str(payload.get("tahun_ajaran") or "").strip()
+            semester = str(payload.get("semester") or "Ganjil").strip()
+            if not ta:
+                return {"ok": False, "message": "Nama Tahun Ajaran wajib diisi (contoh: 2026/2027)."}
+
+            # Set semua yang lama menjadi non-aktif, lalu masukkan tahun ajaran terbaru sebagai aktif/default
+            try:
+                supabase.table(TBL_TAHUN_AJARAN).update({"is_aktif": False}).neq("id", 0).execute()
+            except Exception:
+                pass
+
+            existing = supabase.table(TBL_TAHUN_AJARAN).select("*").eq("tahun_ajaran", ta).execute().data or []
+            if existing:
+                supabase.table(TBL_TAHUN_AJARAN).update({
+                    "semester": semester,
+                    "is_aktif": True
+                }).eq("id", existing[0]["id"]).execute()
+            else:
+                supabase.table(TBL_TAHUN_AJARAN).insert({
+                    "tahun_ajaran": ta,
+                    "semester": semester,
+                    "is_aktif": True
+                }).execute()
+
+            return {
+                "ok": True,
+                "message": f"Tahun Ajaran '{ta} ({semester})' berhasil disimpan dan ditetapkan sebagai default sistem!"
+            }
+
+        elif action == "hapusTahunAjaran":
+            tid = payload.get("id")
+            supabase.table(TBL_TAHUN_AJARAN).delete().eq("id", tid).execute()
+            return {"ok": True, "message": "Tahun ajaran berhasil dihapus!"}
+
+        # --------------------------------------------------
+        # C. MANAJEMEN KELAS & ANGGOTA SISWA (KEPALA SEKOLAH)
+        # --------------------------------------------------
+        elif action == "getDataKelasLengkap":
+            ta_terakhir = get_tahun_ajaran_terakhir()
+            kelas_res = supabase.table(TBL_KELAS).select("*").order("id", desc=True).execute()
+            kelas_list = kelas_res.data or []
+
+            semua_siswa = kumpulkan_semua_siswa()
+            # Pastikan setiap siswa dari binailmu_siswa terwakili
+            siswa_by_kelas: Dict[str, List[Dict[str, Any]]] = {}
+            for s in semua_siswa:
+                k_name = str(s.get("kelas") or "").strip()
+                if k_name:
+                    siswa_by_kelas.setdefault(k_name.lower(), []).append(s)
+
+            hasil_kelas = []
+            for k in kelas_list:
+                k_nama = str(k.get("kelas") or "").strip()
+                k_id = str(k.get("idkelas") or "").strip()
+                anggota = siswa_by_kelas.get(k_nama.lower(), [])
+                anggota.sort(key=lambda x: x["nama"].lower())
+                hasil_kelas.append({
+                    "id": k.get("id"),
+                    "idkelas": k_id,
+                    "kelas": k_nama,
+                    "tahun_ajaran": k.get("tahun_ajaran") or ta_terakhir,
+                    "wali_kelas": k.get("wali_kelas") or "",
+                    "jumlah_siswa": len(anggota),
+                    "daftar_siswa": anggota,
+                })
+
+            semua_siswa.sort(key=lambda x: x["nama"].lower())
+            return {
+                "ok": True,
+                "tahun_ajaran_terakhir": ta_terakhir,
+                "kelas": hasil_kelas,
+                "semua_siswa": semua_siswa,
+            }
+
+        elif action == "simpanKelas":
+            db_id = payload.get("id")
+            idkelas = str(payload.get("idkelas") or "").strip().upper()
+            kelas_baru = str(payload.get("kelas") or "").strip()
+            tahun_ajaran = str(payload.get("tahun_ajaran") or get_tahun_ajaran_terakhir()).strip()
+            wali_kelas = str(payload.get("wali_kelas") or "").strip()
+
+            if not kelas_baru:
+                return {"ok": False, "message": "Nama Kelas wajib diisi!"}
+
+            if not idkelas:
+                slug = re.sub(r"[^a-zA-Z0-9]+", "", kelas_baru).upper()
+                ta_short = tahun_ajaran.split("/")[0] if "/" in tahun_ajaran else tahun_ajaran
+                idkelas = f"KLS-{slug}-{ta_short}"
+
+            row_kelas = {
+                "idkelas": idkelas,
+                "kelas": kelas_baru,
+                "tahun_ajaran": tahun_ajaran,
+                "wali_kelas": wali_kelas,
+            }
+
+            if db_id:
+                # Ambil nama kelas lama untuk sinkronisasi ke tabel siswa & absensi
+                old_res = supabase.table(TBL_KELAS).select("*").eq("id", db_id).limit(1).execute()
+                old_kelas = old_res.data[0]["kelas"] if old_res.data else ""
+                supabase.table(TBL_KELAS).update(row_kelas).eq("id", db_id).execute()
+
+                if old_kelas and old_kelas != kelas_baru:
+                    # Sinkronkan perubahan nama kelas ke public.binailmu_siswa
+                    siswa_cols = get_table_columns(TBL_SISWA)
+                    upd_s: Dict[str, Any] = {"kelas": kelas_baru}
+                    if "idkelas" in siswa_cols:
+                        upd_s["idkelas"] = idkelas
+                    if "tahun_ajaran" in siswa_cols:
+                        upd_s["tahun_ajaran"] = tahun_ajaran
+                    supabase.table(TBL_SISWA).update(upd_s).eq("kelas", old_kelas).execute()
+
+                    # Sinkronkan perubahan nama kelas ke public.binailmu_absensi_siswa
+                    absen_cols = get_table_columns(TBL_ABSENSI_SISWA)
+                    upd_a: Dict[str, Any] = {"kelas": kelas_baru}
+                    if "idkelas" in absen_cols:
+                        upd_a["idkelas"] = idkelas
+                    if "tahun_ajaran" in absen_cols:
+                        upd_a["tahun_ajaran"] = tahun_ajaran
+                    supabase.table(TBL_ABSENSI_SISWA).update(upd_a).eq("kelas", old_kelas).execute()
+
+                return {"ok": True, "message": f"Kelas '{kelas_baru}' berhasil diperbarui dan disinkronkan!"}
+            else:
+                supabase.table(TBL_KELAS).insert(row_kelas).execute()
+                return {"ok": True, "message": f"Kelas baru '{kelas_baru}' ({idkelas}) berhasil dibuat!"}
+
+        elif action == "hapusKelas":
+            db_id = payload.get("id")
+            old_res = supabase.table(TBL_KELAS).select("*").eq("id", db_id).limit(1).execute()
+            old_kelas = old_res.data[0]["kelas"] if old_res.data else ""
+
+            supabase.table(TBL_KELAS).delete().eq("id", db_id).execute()
+
+            # Kosongkan penempatan kelas siswa yang sebelumnya ada di kelas ini (data siswa tetap aman)
+            if old_kelas:
+                siswa_cols = get_table_columns(TBL_SISWA)
+                upd_s: Dict[str, Any] = {"kelas": ""}
+                if "idkelas" in siswa_cols:
+                    upd_s["idkelas"] = ""
+                supabase.table(TBL_SISWA).update(upd_s).eq("kelas", old_kelas).execute()
+
+            return {"ok": True, "message": f"Kelas '{old_kelas}' berhasil dihapus."}
+
+        elif action == "aturAnggotaKelas":
+            idkelas = str(payload.get("idkelas") or "").strip()
+            kelas_nama = str(payload.get("kelas") or "").strip()
+            tahun_ajaran = str(payload.get("tahun_ajaran") or get_tahun_ajaran_terakhir()).strip()
+            siswa_ids: List[str] = [str(x).strip() for x in (payload.get("siswa_ids") or []) if str(x).strip()]
+
+            if not kelas_nama:
+                return {"ok": False, "message": "Nama kelas tidak valid."}
+
+            siswa_cols = get_table_columns(TBL_SISWA)
+            all_siswa_db = supabase.table(TBL_SISWA).select("*").execute().data or []
+            selected_set = {x.lower() for x in siswa_ids}
+
+            # 1. Keluarkan siswa dari kelas ini jika tidak lagi dicentang
+            for s in all_siswa_db:
+                sid = str(s.get("id_siswa") or s.get("nis") or s.get("id") or "").strip()
+                cur_kelas = str(s.get("kelas") or "").strip()
+                if cur_kelas.lower() == kelas_nama.lower() and sid.lower() not in selected_set:
+                    upd: Dict[str, Any] = {"kelas": ""}
+                    if "idkelas" in siswa_cols:
+                        upd["idkelas"] = ""
+                    supabase.table(TBL_SISWA).update(upd).eq("id", s["id"]).execute()
+
+            # 2. Masukkan / perbarui siswa yang dipilih ke dalam kelas ini di public.binailmu_siswa
+            existing_sids = {
+                str(s.get("id_siswa") or s.get("nis") or s.get("id") or "").strip().lower(): s
+                for s in all_siswa_db
+            }
+            semua_kandidat = {str(x["id"]).lower(): x for x in kumpulkan_semua_siswa()}
+
+            for sid in siswa_ids:
+                sid_low = sid.lower()
+                if sid_low in existing_sids:
+                    db_row = existing_sids[sid_low]
+                    upd: Dict[str, Any] = {"kelas": kelas_nama}
+                    if "idkelas" in siswa_cols:
+                        upd["idkelas"] = idkelas
+                    if "tahun_ajaran" in siswa_cols:
+                        upd["tahun_ajaran"] = tahun_ajaran
+                    supabase.table(TBL_SISWA).update(upd).eq("id", db_row["id"]).execute()
+                elif sid_low in semua_kandidat:
+                    # Jika siswa berasal dari tabel riwayat/users dan belum ada di binailmu_siswa, salin ke binailmu_siswa
+                    kandidat = semua_kandidat[sid_low]
+                    ins: Dict[str, Any] = {
+                        "nama": kandidat["nama"],
+                        "nis": kandidat.get("nis") or sid,
+                        "kelas": kelas_nama,
+                    }
+                    if "id_siswa" in siswa_cols or not siswa_cols:
+                        ins["id_siswa"] = sid
+                    if "idkelas" in siswa_cols or not siswa_cols:
+                        ins["idkelas"] = idkelas
+                    if "tahun_ajaran" in siswa_cols or not siswa_cols:
+                        ins["tahun_ajaran"] = tahun_ajaran
+                    supabase.table(TBL_SISWA).insert(ins).execute()
+
+            return {
+                "ok": True,
+                "message": f"Daftar anggota kelas '{kelas_nama}' ({len(siswa_ids)} siswa) berhasil diperbarui!"
+            }
+
+        # --------------------------------------------------
+        # D. AUTENTIKASI (LOGIN PIN & FACE RECOGNITION)
         # --------------------------------------------------
         elif action == "login":
             identifier = str(payload.get("email") or payload.get("username") or "").strip().lower()
@@ -336,7 +602,7 @@ async def api_handler(request: Request):
             return {"ok": True, "data": list_faces}
 
         # --------------------------------------------------
-        # C. MANAJEMEN PENGGUNA & FACE ID
+        # E. MANAJEMEN PENGGUNA & FACE ID
         # --------------------------------------------------
         elif action == "getUsers":
             res = supabase.table(TBL_USERS).select("*").order("nama").execute()
@@ -388,12 +654,26 @@ async def api_handler(request: Request):
             return {"ok": True, "message": "Pengguna berhasil dihapus!"}
 
         # --------------------------------------------------
-        # D. DATA SISWA, GURU & KELAS
+        # F. DATA SISWA, GURU & KELAS (TERINTEGRASI binailmu_kelas)
         # --------------------------------------------------
         elif action == "getDaftarKelas":
+            kelas_set = set()
+            # 1. Prioritaskan dari tabel master binailmu_kelas
+            try:
+                k_res = supabase.table(TBL_KELAS).select("kelas").execute()
+                for r in (k_res.data or []):
+                    if r.get("kelas"):
+                        kelas_set.add(str(r["kelas"]).strip())
+            except Exception:
+                pass
+
+            # 2. Gabungkan juga kelas dari siswa yang terdaftar
             semua = kumpulkan_semua_siswa()
-            kelas_set = sorted({s["kelas"] for s in semua if s.get("kelas")})
-            return {"ok": True, "kelas": kelas_set}
+            for s in semua:
+                if s.get("kelas"):
+                    kelas_set.add(s["kelas"])
+
+            return {"ok": True, "kelas": sorted(kelas_set)}
 
         elif action == "getSiswa":
             kelas = str(payload.get("kelas") or "").strip().lower()
@@ -451,35 +731,36 @@ async def api_handler(request: Request):
 
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
-            row = {
+            kelas_val = str(payload.get("kelas") or "").strip()
+            ta_default = get_tahun_ajaran_terakhir()
+            info_kls = cari_info_kelas(kelas_val, ta_default)
+            siswa_cols = get_table_columns(TBL_SISWA)
+
+            row: Dict[str, Any] = {
                 "nama": str(payload.get("nama") or "").strip(),
-                "kelas": str(payload.get("kelas") or "").strip(),
+                "kelas": kelas_val,
                 "nis": str(payload.get("nis") or "").strip(),
                 "nama_ortu": str(payload.get("nama_ortu") or "").strip(),
                 "no_wa": str(payload.get("no_wa") or "").strip(),
             }
-            target_tbl = TBL_SISWA
-            try:
-                supabase.table(TBL_SISWA).select("id").limit(1).execute()
-            except Exception:
-                target_tbl = "siswa"
+            if "idkelas" in siswa_cols:
+                row["idkelas"] = info_kls["idkelas"]
+            if "tahun_ajaran" in siswa_cols:
+                row["tahun_ajaran"] = info_kls["tahun_ajaran"]
 
             if sid:
-                supabase.table(target_tbl).update(row).eq("id", sid).execute()
+                supabase.table(TBL_SISWA).update(row).eq("id", sid).execute()
             else:
-                supabase.table(target_tbl).insert(row).execute()
+                supabase.table(TBL_SISWA).insert(row).execute()
             return {"ok": True, "message": "Data siswa berhasil disimpan!"}
 
         elif action == "hapusSiswa":
             sid = str(payload.get("id") or "").strip()
-            try:
-                supabase.table(TBL_SISWA).delete().eq("id", sid).execute()
-            except Exception:
-                supabase.table("siswa").delete().eq("id", sid).execute()
+            supabase.table(TBL_SISWA).delete().eq("id", sid).execute()
             return {"ok": True, "message": "Data siswa berhasil dihapus!"}
 
         # --------------------------------------------------
-        # E. PENCATATAN ABSENSI (QR / FACE / MANUAL)
+        # G. PENCATATAN ABSENSI (DEFAULT TAHUN AJARAN TERAKHIR)
         # --------------------------------------------------
         elif action in ("catatAbsensi", "simpanAbsensi", "absenMandiri"):
             tgl = extract_date_only(payload.get("tanggal") or today_str())
@@ -492,6 +773,7 @@ async def api_handler(request: Request):
             nama = str(payload.get("nama") or "").strip()
             kelas = str(payload.get("kelas") or "").strip()
             keterangan = str(payload.get("keterangan") or payload.get("metode") or "").strip()
+            ta_default = str(payload.get("tahun_ajaran") or get_tahun_ajaran_terakhir()).strip()
 
             is_guru = tipe.lower() in ("guru", "kepala sekolah", "staf") or target_id.upper().startswith("G")
             absen_table = TBL_ABSENSI_GURU if is_guru else TBL_ABSENSI_SISWA
@@ -508,6 +790,7 @@ async def api_handler(request: Request):
                         break
 
             cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
+            info_kls = cari_info_kelas(kelas, ta_default) if not is_guru else {"idkelas": "", "tahun_ajaran": ta_default}
 
             all_rows = supabase.table(absen_table).select("*").eq(id_col, target_id).execute().data or []
             matched_row_id = None
@@ -526,18 +809,26 @@ async def api_handler(request: Request):
             }
             if not is_guru and (not cols or "kelas" in cols):
                 row["kelas"] = kelas
+            if not is_guru and "idkelas" in cols:
+                row["idkelas"] = info_kls["idkelas"]
+            if "tahun_ajaran" in cols:
+                row["tahun_ajaran"] = info_kls["tahun_ajaran"] or ta_default
 
             if matched_row_id is not None:
                 supabase.table(absen_table).update(row).eq("id", matched_row_id).execute()
             else:
                 supabase.table(absen_table).insert(row).execute()
 
-            return {"ok": True, "message": f"Presensi {nama or target_id} tercatat ({status}) pukul {jam}"}
+            return {
+                "ok": True,
+                "message": f"Presensi {nama or target_id} tercatat ({status}) pukul {jam} [TA {ta_default}]"
+            }
 
         elif action in ("simpanAbsensiMassal", "simpanAbsensiSiswaPerHari", "simpanAbsensiKelas", "updateAbsensiSiswa"):
             tgl = extract_date_only(payload.get("tanggal") or today_str())
             jam = str(payload.get("jam") or time_str()).strip()
             kelas_default = str(payload.get("kelas") or "").strip()
+            ta_default = str(payload.get("tahun_ajaran") or get_tahun_ajaran_terakhir()).strip()
             items: List[Dict[str, Any]] = payload.get("data") or payload.get("absensi") or payload.get("siswa") or []
             cols, id_col, jam_col = detect_table_schema(TBL_ABSENSI_SISWA, False)
 
@@ -545,6 +836,9 @@ async def api_handler(request: Request):
 
             for item in items:
                 target_id = str(item.get("id") or item.get("id_target") or item.get("id_siswa") or "").strip()
+                kls_item = str(item.get("kelas") or kelas_default).strip()
+                info_kls = cari_info_kelas(kls_item, ta_default)
+
                 matched_row_id = None
                 for r in existing_all:
                     r_id = str(r.get(id_col) or r.get("id_target") or r.get("id_siswa") or "").strip()
@@ -561,16 +855,24 @@ async def api_handler(request: Request):
                     "keterangan": item.get("keterangan", "Input Guru"),
                 }
                 if not cols or "kelas" in cols:
-                    row["kelas"] = item.get("kelas") or kelas_default
+                    row["kelas"] = kls_item
+                if "idkelas" in cols:
+                    row["idkelas"] = info_kls["idkelas"]
+                if "tahun_ajaran" in cols:
+                    row["tahun_ajaran"] = info_kls["tahun_ajaran"] or ta_default
 
                 if matched_row_id is not None:
                     supabase.table(TBL_ABSENSI_SISWA).update(row).eq("id", matched_row_id).execute()
                 else:
                     supabase.table(TBL_ABSENSI_SISWA).insert(row).execute()
-            return {"ok": True, "message": f"Berhasil menyimpan {len(items)} data absensi kelas!"}
+
+            return {
+                "ok": True,
+                "message": f"Berhasil menyimpan {len(items)} data absensi kelas (Tahun Ajaran {ta_default})!"
+            }
 
         # --------------------------------------------------
-        # F. REKAPAN & DASHBOARD (ORANG TUA, GURU, KEPSEK)
+        # H. REKAPAN & DASHBOARD (ORANG TUA, GURU, KEPSEK)
         # --------------------------------------------------
         elif action == "getAbsensiHarian":
             tgl = extract_date_only(payload.get("tanggal") or today_str())
@@ -681,7 +983,7 @@ async def api_handler(request: Request):
             return {"ok": True, "data": list(grouped.values())}
 
         # --------------------------------------------------
-        # G. KALENDER AKADEMIK & KBM
+        # I. KALENDER AKADEMIK & KBM
         # --------------------------------------------------
         elif action == "getKalender":
             res = safe_select(TBL_KALENDER, "kalender")
