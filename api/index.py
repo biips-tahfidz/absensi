@@ -73,6 +73,29 @@ def safe_select(primary_table: str, fallback_table: str):
         return supabase.table(fallback_table).select("*").execute()
 
 
+def detect_table_schema(table_name: str, is_guru: bool):
+    """Mendeteksi nama kolom ID dan jam pada tabel absensi Supabase."""
+    try:
+        sample_res = supabase.table(table_name).select("*").limit(1).execute()
+        cols = set(sample_res.data[0].keys()) if sample_res.data else set()
+    except Exception:
+        cols = set()
+
+    id_col = "id_target"
+    if cols:
+        if "id_target" in cols:
+            id_col = "id_target"
+        elif is_guru and "id_guru" in cols:
+            id_col = "id_guru"
+        elif not is_guru and "id_siswa" in cols:
+            id_col = "id_siswa"
+        elif "user_code" in cols:
+            id_col = "user_code"
+
+    jam_col = "jam_masuk" if ("jam_masuk" in cols and "jam" not in cols) else "jam"
+    return cols, id_col, jam_col
+
+
 # ==========================================================
 # 3. ENDPOINT STATUS API (GET /api)
 # ==========================================================
@@ -337,7 +360,6 @@ async def api_handler(request: Request):
             is_guru = tipe.lower() in ("guru", "kepala sekolah", "staf") or target_id.upper().startswith("G")
             absen_table = TBL_ABSENSI_GURU if is_guru else TBL_ABSENSI_SISWA
 
-            # Lengkapi nama/kelas otomatis dari binailmu_users jika kosong (misal dari scan QR ID)
             if not nama and target_id:
                 u_lookup = supabase.table(TBL_USERS).select("nama, role, id_terkait, user_code").execute().data or []
                 for u in u_lookup:
@@ -349,24 +371,26 @@ async def api_handler(request: Request):
                         nama = u.get("nama") or ""
                         break
 
-            existing = (
-                supabase.table(absen_table)
-                .select("id")
-                .eq("tanggal", tgl)
-                .eq("id_target", target_id)
-                .execute()
-            )
+            cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
+
             row: Dict[str, Any] = {
                 "tanggal": tgl,
-                "jam": jam,
-                "id_target": target_id,
+                jam_col: jam,
+                id_col: target_id,
                 "nama": nama,
                 "status": status,
                 "keterangan": keterangan,
             }
-            if not is_guru:
+            if not is_guru and (not cols or "kelas" in cols):
                 row["kelas"] = kelas
 
+            existing = (
+                supabase.table(absen_table)
+                .select("id")
+                .eq("tanggal", tgl)
+                .eq(id_col, target_id)
+                .execute()
+            )
             if existing.data:
                 supabase.table(absen_table).update(row).eq("id", existing.data[0]["id"]).execute()
             else:
@@ -378,24 +402,28 @@ async def api_handler(request: Request):
             tgl = str(payload.get("tanggal") or today_str()).strip()
             jam = str(payload.get("jam") or time_str()).strip()
             items: List[Dict[str, Any]] = payload.get("data") or []
+            cols, id_col, jam_col = detect_table_schema(TBL_ABSENSI_SISWA, False)
+
             for item in items:
                 target_id = str(item.get("id") or item.get("id_target") or "").strip()
                 existing = (
                     supabase.table(TBL_ABSENSI_SISWA)
                     .select("id")
                     .eq("tanggal", tgl)
-                    .eq("id_target", target_id)
+                    .eq(id_col, target_id)
                     .execute()
                 )
-                row = {
+                row: Dict[str, Any] = {
                     "tanggal": tgl,
-                    "jam": jam,
-                    "id_target": target_id,
+                    jam_col: jam,
+                    id_col: target_id,
                     "nama": item.get("nama", ""),
-                    "kelas": item.get("kelas", ""),
                     "status": item.get("status", "H"),
                     "keterangan": item.get("keterangan", "Input Guru"),
                 }
+                if not cols or "kelas" in cols:
+                    row["kelas"] = item.get("kelas", "")
+
                 if existing.data:
                     supabase.table(TBL_ABSENSI_SISWA).update(row).eq("id", existing.data[0]["id"]).execute()
                 else:
@@ -415,7 +443,20 @@ async def api_handler(request: Request):
             if tipe.lower() != "guru" and kelas:
                 q = q.eq("kelas", kelas)
             res = q.execute()
-            return {"ok": True, "data": res.data or []}
+
+            normalized = []
+            for r in (res.data or []):
+                item = dict(r)
+                item["id_target"] = (
+                    r.get("id_target")
+                    or r.get("id_guru")
+                    or r.get("id_siswa")
+                    or r.get("user_code")
+                    or str(r.get("id") or "")
+                )
+                normalized.append(item)
+
+            return {"ok": True, "data": normalized}
 
         elif action == "getAbsensiOrtu":
             tgl_mulai = str(payload.get("tgl_mulai") or "").strip()
@@ -440,10 +481,11 @@ async def api_handler(request: Request):
             if not target_siswa_id:
                 return {"ok": False, "message": "Data ananda tidak ditemukan untuk akun orang tua ini."}
 
+            _, id_col, _ = detect_table_schema(TBL_ABSENSI_SISWA, False)
             q = (
                 supabase.table(TBL_ABSENSI_SISWA)
                 .select("*")
-                .eq("id_target", target_siswa_id)
+                .eq(id_col, target_siswa_id)
                 .order("tanggal", desc=True)
             )
             if tgl_mulai:
@@ -483,10 +525,11 @@ async def api_handler(request: Request):
             tanggal_list = sorted({r["tanggal"] for r in logs if r.get("tanggal")})
             grouped: Dict[str, Dict[str, Any]] = {}
             for r in logs:
-                key = str(r.get("id_target") or r.get("nama") or "")
+                raw_id = r.get("id_target") or r.get("id_guru") or r.get("id_siswa") or r.get("user_code") or r.get("nama") or ""
+                key = str(raw_id)
                 if key not in grouped:
                     grouped[key] = {
-                        "ID": r.get("id_target", "-"),
+                        "ID": str(raw_id) if raw_id else "-",
                         "Nama": r.get("nama", "-"),
                         "Kelas": "Guru" if is_guru else r.get("kelas", "-"),
                     }
