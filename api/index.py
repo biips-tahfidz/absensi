@@ -295,23 +295,71 @@ async def api_handler(request: Request):
         # D. DATA SISWA, GURU & KELAS
         # --------------------------------------------------
         elif action == "getDaftarKelas":
-            res = safe_select(TBL_SISWA, "siswa")
-            kelas_set = sorted({str(r["kelas"]).strip() for r in (res.data or []) if r.get("kelas")})
-            return {"ok": True, "kelas": kelas_set}
+            kelas_set = set()
+            # 1. Cek dari tabel binailmu_siswa / siswa
+            try:
+                res = safe_select(TBL_SISWA, "siswa")
+                for r in (res.data or []):
+                    if r.get("kelas"):
+                        kelas_set.add(str(r["kelas"]).strip())
+            except Exception:
+                pass
+
+            # 2. Cek juga dari tabel binailmu_users (role Siswa -> kolom kelas atau id_terkait)
+            try:
+                u_res = supabase.table(TBL_USERS).select("*").execute()
+                for u in (u_res.data or []):
+                    if str(u.get("role") or "").strip().lower() == "siswa":
+                        k = u.get("kelas") or u.get("id_terkait") or ""
+                        if k:
+                            kelas_set.add(str(k).strip())
+            except Exception:
+                pass
+
+            return {"ok": True, "kelas": sorted(kelas_set)}
 
         elif action == "getSiswa":
-            kelas = str(payload.get("kelas") or "").strip()
+            kelas = str(payload.get("kelas") or "").strip().lower()
+            hasil_siswa = []
+
+            # 1. Ambil dari tabel binailmu_siswa / siswa jika ada
             try:
-                q = supabase.table(TBL_SISWA).select("*").order("nama")
-                if kelas:
-                    q = q.eq("kelas", kelas)
-                res = q.execute()
+                res = safe_select(TBL_SISWA, "siswa")
+                for r in (res.data or []):
+                    k_val = str(r.get("kelas") or "").strip()
+                    if not kelas or k_val.lower() == kelas:
+                        hasil_siswa.append({
+                            "id": r.get("id_siswa") or r.get("nis") or r.get("user_code") or str(r.get("id") or ""),
+                            "nama": r.get("nama") or "",
+                            "kelas": k_val,
+                            "nis": r.get("nis") or "",
+                            "nama_ortu": r.get("nama_ortu") or "",
+                            "no_wa": r.get("no_wa") or "",
+                        })
             except Exception:
-                q = supabase.table("siswa").select("*").order("nama")
-                if kelas:
-                    q = q.eq("kelas", kelas)
-                res = q.execute()
-            return {"ok": True, "data": res.data or []}
+                pass
+
+            # 2. Jika kosong, ambil dari tabel binailmu_users yang role-nya 'Siswa'
+            if len(hasil_siswa) == 0:
+                try:
+                    u_res = supabase.table(TBL_USERS).select("*").order("nama").execute()
+                    for u in (u_res.data or []):
+                        if str(u.get("role") or "").strip().lower() == "siswa":
+                            k_val = str(u.get("kelas") or u.get("id_terkait") or "").strip()
+                            if not kelas or k_val.lower() == kelas:
+                                hasil_siswa.append({
+                                    "id": u.get("user_code") or str(u.get("id") or ""),
+                                    "nama": u.get("nama") or "",
+                                    "kelas": k_val,
+                                    "nis": u.get("user_code") or "",
+                                    "nama_ortu": "",
+                                    "no_wa": "",
+                                })
+                except Exception:
+                    pass
+
+            hasil_siswa.sort(key=lambda x: x["nama"].lower())
+            return {"ok": True, "data": hasil_siswa}
 
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
