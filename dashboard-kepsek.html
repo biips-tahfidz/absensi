@@ -243,6 +243,11 @@
       background: var(--primary-dark);
     }
 
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
     .legend-box {
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
@@ -493,12 +498,12 @@
 
         const statusMap = {};
         absenGuruList.forEach(item => {
-          statusMap[String(item.id_target)] = (item.status || 'H').toUpperCase();
+          statusMap[String(item.id_target).toLowerCase()] = (item.status || 'H').toUpperCase();
         });
 
         tbody.innerHTML = guruList.map((g, idx) => {
           const idGuru = g.user_code || g.id_terkait || String(g.id);
-          const currentStatus = statusMap[String(idGuru)] || statusMap[String(g.id)] || 'A';
+          const currentStatus = statusMap[String(idGuru).toLowerCase()] || statusMap[String(g.id).toLowerCase()] || 'A';
           return `
             <tr>
               <td>${idx + 1}</td>
@@ -540,7 +545,7 @@
 
       try {
         for (const sel of selects) {
-          await callApi({
+          const res = await callApi({
             action: 'catatAbsensi',
             tanggal: tgl,
             tipe: 'Guru',
@@ -549,6 +554,9 @@
             status: sel.value,
             keterangan: 'Input Kepala Sekolah'
           });
+          if (!res || !res.ok) {
+            throw new Error((res && res.message) ? res.message : 'Gagal menyimpan data ke database.');
+          }
         }
         statusEl.style.color = '#198754';
         statusEl.textContent = '✅ Seluruh perubahan absensi guru berhasil disimpan!';
