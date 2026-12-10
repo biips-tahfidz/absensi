@@ -73,6 +73,14 @@ def safe_select(primary_table: str, fallback_table: str):
         return supabase.table(fallback_table).select("*").execute()
 
 
+def extract_date_only(raw_tgl: Any) -> str:
+    """Mengambil YYYY-MM-DD baik dari string '2026-12-10' maupun timestamp '2026-12-01T22:22:09+00:00'."""
+    s = str(raw_tgl or "").strip()
+    if len(s) >= 10:
+        return s[:10]
+    return s
+
+
 def detect_table_schema(table_name: str, is_guru: bool):
     """Mendeteksi nama kolom ID dan jam pada tabel absensi Supabase."""
     try:
@@ -97,62 +105,35 @@ def detect_table_schema(table_name: str, is_guru: bool):
 
 
 def kumpulkan_semua_siswa():
-    """Mengumpulkan data master siswa dari berbagai kemungkinan tabel Supabase beserta info diagnostik."""
+    """Menggabungkan daftar siswa dari master tabel, binailmu_users, dan riwayat binailmu_absensi_siswa."""
     semua: List[Dict[str, str]] = []
-    seen_ids = set()
-    diagnostik: List[str] = []
+    seen_keys = set()
 
-    kandidat_tabel = [
-        TBL_SISWA,
-        "binailmu_students",
-        "binailmu_murid",
-        "binailmu_master_siswa",
-        "binailmu_data_siswa",
-        "binailmu_kelas",
-        "siswa",
-        "students",
-        "murid",
-    ]
-
-    # 1. Cek semua kemungkinan nama tabel master siswa
-    for tbl_candidate in kandidat_tabel:
+    # 1. Cek tabel master siswa jika tersedia
+    for tbl_candidate in (TBL_SISWA, "binailmu_master_siswa", "binailmu_data_siswa", "siswa"):
         try:
             res = supabase.table(tbl_candidate).select("*").execute()
-            rows = res.data or []
-            diagnostik.append(f"{tbl_candidate}: {len(rows)} baris")
-            for r in rows:
+            for r in (res.data or []):
                 r_low = {str(k).strip().lower(): v for k, v in r.items()}
                 sid = str(
                     r_low.get("id_siswa")
                     or r_low.get("nis")
                     or r_low.get("user_code")
-                    or r_low.get("kode_siswa")
                     or r_low.get("id")
                     or ""
                 ).strip()
-                nama = str(
-                    r_low.get("nama")
-                    or r_low.get("nama_siswa")
-                    or r_low.get("nama_lengkap")
-                    or r_low.get("name")
-                    or ""
-                ).strip()
-                kelas = str(
-                    r_low.get("kelas")
-                    or r_low.get("nama_kelas")
-                    or r_low.get("rombel")
-                    or r_low.get("kelompok")
-                    or ""
-                ).strip()
-                if nama and (sid or nama).lower() not in seen_ids:
-                    seen_ids.add((sid or nama).lower())
+                nama = str(r_low.get("nama") or r_low.get("nama_siswa") or r_low.get("nama_lengkap") or "").strip()
+                kelas = str(r_low.get("kelas") or r_low.get("rombel") or "").strip()
+                key = f"{kelas.lower()}_{(sid or nama).lower()}"
+                if nama and key not in seen_keys:
+                    seen_keys.add(key)
                     semua.append({
                         "id": sid or nama,
                         "nama": nama,
                         "kelas": kelas,
                         "nis": str(r_low.get("nis") or sid).strip(),
-                        "nama_ortu": str(r_low.get("nama_ortu") or r_low.get("orang_tua") or "").strip(),
-                        "no_wa": str(r_low.get("no_wa") or r_low.get("wa") or "").strip(),
+                        "nama_ortu": str(r_low.get("nama_ortu") or "").strip(),
+                        "no_wa": str(r_low.get("no_wa") or "").strip(),
                     })
         except Exception:
             pass
@@ -160,18 +141,16 @@ def kumpulkan_semua_siswa():
     # 2. Cek tabel binailmu_users untuk akun dengan role Siswa / Murid
     try:
         u_res = supabase.table(TBL_USERS).select("*").execute()
-        u_rows = u_res.data or []
-        roles_found = sorted({str(u.get("role") or "") for u in u_rows})
-        diagnostik.append(f"{TBL_USERS}: {len(u_rows)} baris (roles: {roles_found})")
-        for u in u_rows:
+        for u in (u_res.data or []):
             u_low = {str(k).strip().lower(): v for k, v in u.items()}
             role_str = str(u_low.get("role") or "").strip().lower()
-            if "siswa" in role_str or "murid" in role_str or "student" in role_str:
+            if "siswa" in role_str or "murid" in role_str:
                 sid = str(u_low.get("user_code") or u_low.get("id_siswa") or u_low.get("id") or "").strip()
                 nama = str(u_low.get("nama") or "").strip()
                 kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
-                if nama and sid.lower() not in seen_ids:
-                    seen_ids.add(sid.lower())
+                key = f"{kelas.lower()}_{(sid or nama).lower()}"
+                if nama and key not in seen_keys:
+                    seen_keys.add(key)
                     semua.append({
                         "id": sid,
                         "nama": nama,
@@ -180,40 +159,37 @@ def kumpulkan_semua_siswa():
                         "nama_ortu": "",
                         "no_wa": "",
                     })
-    except Exception as e:
-        diagnostik.append(f"{TBL_USERS} error: {e}")
+    except Exception:
+        pass
 
-    # 3. Fallback: ambil daftar unik siswa dari riwayat binailmu_absensi_siswa
+    # 3. Selalu gabungkan daftar unik siswa dari binailmu_absensi_siswa (sumber utama rekapan)
     try:
         a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
-        a_rows = a_res.data or []
-        diagnostik.append(f"{TBL_ABSENSI_SISWA}: {len(a_rows)} baris")
-        if len(semua) == 0:
-            for a in a_rows:
-                a_low = {str(k).strip().lower(): v for k, v in a.items()}
-                sid = str(
-                    a_low.get("id_target")
-                    or a_low.get("id_siswa")
-                    or a_low.get("user_code")
-                    or ""
-                ).strip()
-                nama = str(a_low.get("nama") or a_low.get("nama_siswa") or "").strip()
-                kelas = str(a_low.get("kelas") or "").strip()
-                key = (sid or nama).lower()
-                if nama and key not in seen_ids:
-                    seen_ids.add(key)
-                    semua.append({
-                        "id": sid or nama,
-                        "nama": nama,
-                        "kelas": kelas,
-                        "nis": sid,
-                        "nama_ortu": "",
-                        "no_wa": "",
-                    })
-    except Exception as e:
-        diagnostik.append(f"{TBL_ABSENSI_SISWA} error: {e}")
+        for a in (a_res.data or []):
+            a_low = {str(k).strip().lower(): v for k, v in a.items()}
+            sid = str(
+                a_low.get("id_target")
+                or a_low.get("id_siswa")
+                or a_low.get("user_code")
+                or ""
+            ).strip()
+            nama = str(a_low.get("nama") or a_low.get("nama_siswa") or "").strip()
+            kelas = str(a_low.get("kelas") or "").strip()
+            key = f"{kelas.lower()}_{(sid or nama).lower()}"
+            if nama and key not in seen_keys:
+                seen_keys.add(key)
+                semua.append({
+                    "id": sid or nama,
+                    "nama": nama,
+                    "kelas": kelas,
+                    "nis": sid,
+                    "nama_ortu": "",
+                    "no_wa": "",
+                })
+    except Exception:
+        pass
 
-    return semua, " | ".join(diagnostik)
+    return semua
 
 
 # ==========================================================
@@ -415,19 +391,19 @@ async def api_handler(request: Request):
         # D. DATA SISWA, GURU & KELAS
         # --------------------------------------------------
         elif action == "getDaftarKelas":
-            semua, diag = kumpulkan_semua_siswa()
+            semua = kumpulkan_semua_siswa()
             kelas_set = sorted({s["kelas"] for s in semua if s.get("kelas")})
-            return {"ok": True, "kelas": kelas_set, "debug": diag}
+            return {"ok": True, "kelas": kelas_set}
 
         elif action == "getSiswa":
             kelas = str(payload.get("kelas") or "").strip().lower()
-            semua, diag = kumpulkan_semua_siswa()
+            semua = kumpulkan_semua_siswa()
             if kelas:
                 filtered = [s for s in semua if s.get("kelas", "").strip().lower() == kelas]
             else:
                 filtered = semua
-            filtered.sort(key=lambda x: x["nama"].lower())
-            return {"ok": True, "data": filtered, "debug": diag}
+            filtered.sort(key=lambda x: (x["id"].lower(), x["nama"].lower()))
+            return {"ok": True, "data": filtered}
 
         elif action == "simpanSiswa":
             sid = str(payload.get("id") or "").strip()
@@ -462,7 +438,7 @@ async def api_handler(request: Request):
         # E. PENCATATAN ABSENSI (QR / FACE / MANUAL)
         # --------------------------------------------------
         elif action in ("catatAbsensi", "simpanAbsensi", "absenMandiri"):
-            tgl = str(payload.get("tanggal") or today_str()).strip()
+            tgl = extract_date_only(payload.get("tanggal") or today_str())
             jam = str(payload.get("jam") or time_str()).strip()
             tipe = str(payload.get("tipe") or "Siswa").strip()
             status = str(payload.get("status") or "H").strip()
@@ -489,6 +465,14 @@ async def api_handler(request: Request):
 
             cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
 
+            # Cari baris existing di tanggal tersebut (baik format YYYY-MM-DD maupun timestamp ISO)
+            all_rows = supabase.table(absen_table).select("*").eq(id_col, target_id).execute().data or []
+            matched_row_id = None
+            for r in all_rows:
+                if extract_date_only(r.get("tanggal")) == tgl:
+                    matched_row_id = r.get("id")
+                    break
+
             row: Dict[str, Any] = {
                 "tanggal": tgl,
                 jam_col: jam,
@@ -500,35 +484,30 @@ async def api_handler(request: Request):
             if not is_guru and (not cols or "kelas" in cols):
                 row["kelas"] = kelas
 
-            existing = (
-                supabase.table(absen_table)
-                .select("id")
-                .eq("tanggal", tgl)
-                .eq(id_col, target_id)
-                .execute()
-            )
-            if existing.data:
-                supabase.table(absen_table).update(row).eq("id", existing.data[0]["id"]).execute()
+            if matched_row_id is not None:
+                supabase.table(absen_table).update(row).eq("id", matched_row_id).execute()
             else:
                 supabase.table(absen_table).insert(row).execute()
 
             return {"ok": True, "message": f"Presensi {nama or target_id} tercatat ({status}) pukul {jam}"}
 
         elif action == "simpanAbsensiMassal":
-            tgl = str(payload.get("tanggal") or today_str()).strip()
+            tgl = extract_date_only(payload.get("tanggal") or today_str())
             jam = str(payload.get("jam") or time_str()).strip()
             items: List[Dict[str, Any]] = payload.get("data") or []
             cols, id_col, jam_col = detect_table_schema(TBL_ABSENSI_SISWA, False)
 
+            existing_all = supabase.table(TBL_ABSENSI_SISWA).select("*").execute().data or []
+
             for item in items:
                 target_id = str(item.get("id") or item.get("id_target") or "").strip()
-                existing = (
-                    supabase.table(TBL_ABSENSI_SISWA)
-                    .select("id")
-                    .eq("tanggal", tgl)
-                    .eq(id_col, target_id)
-                    .execute()
-                )
+                matched_row_id = None
+                for r in existing_all:
+                    r_id = str(r.get(id_col) or r.get("id_target") or r.get("id_siswa") or "").strip()
+                    if r_id.lower() == target_id.lower() and extract_date_only(r.get("tanggal")) == tgl:
+                        matched_row_id = r.get("id")
+                        break
+
                 row: Dict[str, Any] = {
                     "tanggal": tgl,
                     jam_col: jam,
@@ -540,8 +519,8 @@ async def api_handler(request: Request):
                 if not cols or "kelas" in cols:
                     row["kelas"] = item.get("kelas", "")
 
-                if existing.data:
-                    supabase.table(TBL_ABSENSI_SISWA).update(row).eq("id", existing.data[0]["id"]).execute()
+                if matched_row_id is not None:
+                    supabase.table(TBL_ABSENSI_SISWA).update(row).eq("id", matched_row_id).execute()
                 else:
                     supabase.table(TBL_ABSENSI_SISWA).insert(row).execute()
             return {"ok": True, "message": f"Berhasil menyimpan {len(items)} data absensi kelas!"}
@@ -550,18 +529,20 @@ async def api_handler(request: Request):
         # F. REKAPAN & DASHBOARD (ORANG TUA, GURU, KEPSEK)
         # --------------------------------------------------
         elif action == "getAbsensiHarian":
-            tgl = str(payload.get("tanggal") or today_str()).strip()
+            tgl = extract_date_only(payload.get("tanggal") or today_str())
             tipe = str(payload.get("tipe") or "Siswa").strip()
-            kelas = str(payload.get("kelas") or "").strip()
+            kelas = str(payload.get("kelas") or "").strip().lower()
 
             absen_table = TBL_ABSENSI_GURU if tipe.lower() == "guru" else TBL_ABSENSI_SISWA
-            q = supabase.table(absen_table).select("*").eq("tanggal", tgl)
-            if tipe.lower() != "guru" and kelas:
-                q = q.eq("kelas", kelas)
-            res = q.execute()
+            res = supabase.table(absen_table).select("*").execute()
 
             normalized = []
             for r in (res.data or []):
+                if extract_date_only(r.get("tanggal")) != tgl:
+                    continue
+                if tipe.lower() != "guru" and kelas:
+                    if str(r.get("kelas") or "").strip().lower() != kelas:
+                        continue
                 item = dict(r)
                 item["id_target"] = (
                     r.get("id_target")
