@@ -366,7 +366,6 @@
     <!-- TAB 3: PIN LOGIN (ANTI-AUTOFILL KEAMANAN KIOS) -->
     <div id="tabPin" class="tab-content">
       <form id="loginForm" autocomplete="off" onsubmit="handlePinLogin(event)">
-        <!-- Input umpan tersembunyi untuk memblokir password manager browser -->
         <input type="text" name="prevent_autofill_user" style="display:none" tabindex="-1" autocomplete="off">
         <input type="password" name="prevent_autofill_pass" style="display:none" tabindex="-1" autocomplete="off">
 
@@ -459,6 +458,7 @@
         const response = await fetch(BACKEND_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
           body: JSON.stringify(payload),
           signal: controller.signal
         });
@@ -573,7 +573,6 @@
         localStorage.setItem('user_role', serverRole);
         localStorage.setItem('id_terkait', res.id_terkait || '');
 
-        // Kosongkan input sebelum berpindah halaman agar tidak tersimpan di riwayat form
         bersihkanFormLogin();
 
         statusEl.className = 'status-msg status-success';
