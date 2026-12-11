@@ -107,12 +107,12 @@ def detect_table_schema(table_name: str, is_guru: bool):
     cols = get_table_columns(table_name)
     id_col = "id_target"
     if cols:
-        if "id_target" in cols:
-            id_col = "id_target"
-        elif is_guru and "id_guru" in cols:
+        if is_guru and "id_guru" in cols:
             id_col = "id_guru"
         elif not is_guru and "id_siswa" in cols:
             id_col = "id_siswa"
+        elif "id_target" in cols:
+            id_col = "id_target"
         elif "user_code" in cols:
             id_col = "user_code"
 
@@ -150,7 +150,6 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
     seen_keys = set()
     ta_default = get_tahun_ajaran_terakhir()
 
-    # 1. Sumber utama: public.binailmu_siswa
     try:
         res = supabase.table(TBL_SISWA).select("*").order("nama").execute()
         for r in (res.data or []):
@@ -183,7 +182,6 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
     except Exception:
         pass
 
-    # 2. Sumber pelengkap: binailmu_users (role Siswa)
     try:
         u_res = supabase.table(TBL_USERS).select("*").execute()
         for u in (u_res.data or []):
@@ -210,7 +208,6 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
     except Exception:
         pass
 
-    # 3. Sumber pelengkap: riwayat binailmu_absensi_siswa
     try:
         a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
         for a in (a_res.data or []):
@@ -700,15 +697,11 @@ async def api_handler(request: Request):
                     continue
                 if kelas_low and str(r.get("kelas") or "").strip().lower() != kelas_low:
                     continue
-                sid = str(
-                    r.get("id_target")
-                    or r.get("id_siswa")
-                    or r.get("user_code")
-                    or r.get("nama")
-                    or ""
-                ).strip().lower()
-                if sid:
-                    status_map[sid] = str(r.get("status") or "H").strip().upper()
+                st_val = str(r.get("status") or "H").strip().upper()
+                for cand in (r.get("id_target"), r.get("id_siswa"), r.get("user_code"), r.get("nama")):
+                    c_str = str(cand or "").strip().lower()
+                    if c_str:
+                        status_map[c_str] = st_val
 
             hasil = []
             for s in siswa_kelas:
@@ -788,10 +781,18 @@ async def api_handler(request: Request):
             cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
             info_kls = cari_info_kelas(kelas, ta_default) if not is_guru else {"idkelas": "", "tahun_ajaran": ta_default}
 
-            all_rows = supabase.table(absen_table).select("*").eq(id_col, target_id).execute().data or []
+            all_rows = supabase.table(absen_table).select("*").execute().data or []
             matched_row_id = None
             for r in all_rows:
-                if extract_date_only(r.get("tanggal")) == tgl:
+                if extract_date_only(r.get("tanggal")) != tgl:
+                    continue
+                cands = [
+                    str(r.get("id_target") or "").strip().lower(),
+                    str(r.get("id_guru") or "").strip().lower(),
+                    str(r.get("id_siswa") or "").strip().lower(),
+                    str(r.get("user_code") or "").strip().lower(),
+                ]
+                if target_id and target_id.lower() in cands:
                     matched_row_id = r.get("id")
                     break
 
@@ -803,6 +804,14 @@ async def api_handler(request: Request):
                 "status": status,
                 "keterangan": keterangan,
             }
+            # Isi juga kolom ID alternatif jika ada di skema tabel agar sinkron penuh
+            if "id_target" in cols:
+                row["id_target"] = target_id
+            if is_guru and "id_guru" in cols:
+                row["id_guru"] = target_id
+            if not is_guru and "id_siswa" in cols:
+                row["id_siswa"] = target_id
+
             if not is_guru and (not cols or "kelas" in cols):
                 row["kelas"] = kelas
             if not is_guru and "idkelas" in cols:
@@ -850,6 +859,10 @@ async def api_handler(request: Request):
                     "status": item.get("status", "H"),
                     "keterangan": item.get("keterangan", "Input Guru"),
                 }
+                if "id_target" in cols:
+                    row["id_target"] = target_id
+                if "id_siswa" in cols:
+                    row["id_siswa"] = target_id
                 if not cols or "kelas" in cols:
                     row["kelas"] = kls_item
                 if "idkelas" in cols:
@@ -886,13 +899,15 @@ async def api_handler(request: Request):
                     if str(r.get("kelas") or "").strip().lower() != kelas:
                         continue
                 item = dict(r)
-                item["id_target"] = (
-                    r.get("id_target")
-                    or r.get("id_guru")
-                    or r.get("id_siswa")
-                    or r.get("user_code")
-                    or str(r.get("id") or "")
-                )
+                best_id = ""
+                for cand in (r.get("id_target"), r.get("id_guru"), r.get("id_siswa"), r.get("user_code"), r.get("id")):
+                    val = str(cand or "").strip()
+                    if val:
+                        best_id = val
+                        break
+                item["id_target"] = best_id
+                item["id_guru"] = best_id
+                item["id_siswa"] = best_id
                 normalized.append(item)
 
             return {"ok": True, "data": normalized}
