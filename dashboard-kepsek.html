@@ -1,572 +1,396 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Kepala Sekolah - Bina Ilmu Blora</title>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --primary: #0f5132;
-      --primary-dark: #093722;
-      --accent: #e5a93b;
+      --primary: #145338;
+      --primary-light: #1e6e4b;
+      --accent: #f3c13a;
       --bg: #f4f7f5;
-      --white: #ffffff;
-      --text-main: #1e293b;
-      --text-muted: #64748b;
-      --danger: #dc3545;
-      --success: #198754;
+      --card: #ffffff;
+      --text: #1c2420;
+      --muted: #64748b;
       --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #eab308;
+      --info: #0284c7;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text-main);
-      padding: 20px 16px 40px;
-    }
-
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-    }
-
-    .top-banner {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-      color: var(--white);
-      border-radius: 18px;
-      padding: 20px 24px;
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 24px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      border-bottom: 4px solid var(--accent);
-      box-shadow: 0 8px 24px rgba(15, 81, 50, 0.15);
-      margin-bottom: 24px;
-    }
-
-    .banner-left {
-      display: flex;
       align-items: center;
-      gap: 14px;
-    }
-
-    .banner-logo {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      background: var(--white);
-      padding: 4px;
-      object-fit: contain;
-      border: 2px solid var(--accent);
-    }
-
-    .banner-title {
-      font-size: 20px;
-      font-weight: 700;
-    }
-
-    .banner-sub {
-      font-size: 13px;
-      color: #d1fae5;
-      margin-top: 2px;
-    }
-
-    .banner-actions {
-      display: flex;
-      gap: 10px;
       flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
     }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; border-radius: 50%; background: #fff; object-fit: cover; padding: 2px; }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; }
+    .brand p { font-size: 0.8rem; opacity: 0.85; }
 
-    .btn-header {
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: none;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 15px; border-radius: 10px; border: none; font-weight: 700;
+      font-size: 0.85rem; cursor: pointer; text-decoration: none; display: inline-flex;
+      align-items: center; gap: 6px; transition: 0.2s;
     }
+    .btn-accent { background: var(--accent); color: #1c2420; }
+    .btn-accent:hover { filter: brightness(0.95); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-outline { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-outline:hover { background: rgba(255,255,255,0.22); }
+    .btn-danger { background: var(--danger); color: #fff; }
 
-    .btn-white {
-      background: var(--white);
-      color: var(--primary);
-    }
-
-    .btn-gold {
-      background: var(--accent);
-      color: var(--white);
-    }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 18px; }
 
     .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px; margin-bottom: 24px;
     }
-
     .stat-card {
-      background: var(--white);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-      border-left: 5px solid var(--primary);
+      background: var(--card); border-radius: 16px; padding: 18px 20px;
+      border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     }
+    .stat-card .label { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+    .stat-card .val { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
 
-    .stat-card.danger {
-      border-left-color: var(--danger);
-    }
-
-    .stat-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-muted);
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-
-    .stat-value {
-      font-size: 32px;
-      font-weight: 700;
-      color: var(--primary);
-      margin-bottom: 4px;
-    }
-
-    .stat-card.danger .stat-value {
-      color: var(--danger);
-    }
-
-    .stat-desc {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .quick-nav {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
+    .card {
+      background: var(--card); border-radius: 18px; padding: 24px;
+      border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.04);
       margin-bottom: 24px;
     }
+    .card-header { margin-bottom: 18px; }
+    .card-header h2 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .card-header p { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
 
-    .nav-tile {
-      background: var(--white);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
-      text-decoration: none;
-      color: var(--primary);
-      font-weight: 700;
-      font-size: 13px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: all 0.2s;
+    .filter-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 6px; color: #334155; }
+    .form-control {
+      padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 0.9rem; background: #fff; color: var(--text); outline: none;
     }
-
-    .nav-tile:hover {
-      background: #eef7f2;
-      border-color: var(--primary);
-      transform: translateY(-1px);
-    }
-
-    .panel-card {
-      background: var(--white);
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-    }
-
-    .panel-title {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-bottom: 4px;
-    }
-
-    .panel-desc {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 18px;
-    }
-
-    .filter-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .filter-group label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: var(--text-main);
-    }
-
-    .date-input {
-      padding: 10px 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      font-size: 14px;
-      color: var(--text-main);
-    }
-
-    .btn-primary {
-      padding: 10px 18px;
-      background: var(--primary);
-      color: var(--white);
-      border: none;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-dark);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
+    .form-control:focus { border-color: var(--primary); }
 
     .legend-box {
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 12px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      background: #f8fafc; border: 1px dashed #cbd5e1; padding: 10px 16px;
+      border-radius: 12px; font-size: 0.82rem; margin-bottom: 16px;
     }
+    .badge { padding: 3px 9px; border-radius: 6px; font-weight: 700; font-size: 0.78rem; }
+    .b-h { background: #dcfce7; color: #15803d; }
+    .b-s { background: #fef9c3; color: #a16207; }
+    .b-i { background: #e0f2fe; color: #0369a1; }
+    .b-a { background: #fee2e2; color: #b91c1c; }
 
-    .badge {
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 11px;
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 13px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 0.82rem; }
+    tr:hover td { background: #fafcfb; }
+
+    .status-select {
+      padding: 8px 12px; border-radius: 9px; border: 1.5px solid #cbd5e1;
+      font-weight: 700; font-size: 0.86rem; min-width: 145px; cursor: pointer;
     }
+    .status-select.st-H { border-color: #16a34a; background: #f0fdf4; color: #15803d; }
+    .status-select.st-S { border-color: #eab308; background: #fefce8; color: #a16207; }
+    .status-select.st-I { border-color: #0284c7; background: #f0f9ff; color: #0369a1; }
+    .status-select.st-A { border-color: #dc2626; background: #fef2f2; color: #b91c1c; }
 
-    .b-h { background: #dcfce7; color: #166534; }
-    .b-s { background: #fef9c3; color: #854d0e; }
-    .b-i { background: #e0f2fe; color: #075985; }
-    .b-a { background: #fee2e2; color: #991b1b; }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-
-    th {
-      background: #f8fafc;
-      color: var(--text-muted);
-      font-weight: 700;
-      text-align: left;
-      padding: 12px 14px;
-      border-bottom: 2px solid var(--border);
-    }
-
-    td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    select.status-select {
-      padding: 7px 10px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      font-weight: 600;
-      font-size: 13px;
-    }
-
-    .save-bar {
-      margin-top: 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .status-text {
-      font-size: 13px;
-      font-weight: 600;
+    .footer-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; background: #1e293b; color: #fff;
+      padding: 13px 18px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 9999; display: none;
     }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    <!-- Banner Atas -->
-    <div class="top-banner">
-      <div class="banner-left">
-        <img id="schoolLogo" src="binailmu.png" alt="Logo" class="banner-logo" onerror="this.src='binailmu.png'">
-        <div>
-          <div class="banner-title">Dashboard Kepala Sekolah</div>
-          <div class="banner-sub">Ahlan wa sahlan <strong id="userNameLabel">Kepala Sekolah</strong></div>
-        </div>
-      </div>
-      <div class="banner-actions">
-        <button type="button" class="btn-header btn-white" onclick="bukaPengaturan()">⚙️ Pengaturan Sekolah</button>
-        <button type="button" class="btn-header btn-gold" onclick="logout()">Keluar</button>
-      </div>
+<header>
+  <div class="brand">
+    <img id="schoolLogo" src="https://ui-avatars.com/api/?name=BI&background=f3c13a&color=145338" alt="Logo" />
+    <div>
+      <h1 id="schoolTitle">Dashboard Kepala Sekolah</h1>
+      <p id="userSubtitle">Memuat sesi pengguna...</p>
     </div>
+  </div>
+  <div class="nav-actions">
+    <a href="dashboard-kelas.html" class="btn btn-outline">🏫 Kelola Kelas & TA</a>
+    <a href="dashboard-user.html" class="btn btn-outline">👤 Manajemen User</a>
+    <a href="dashboard-guru.html" class="btn btn-outline">📋 Absensi Siswa</a>
+    <a href="index.html" class="btn btn-accent">📸 Halaman Scan</a>
+    <button onclick="logout()" class="btn btn-danger">Keluar</button>
+  </div>
+</header>
 
-    <!-- 4 Kartu Ringkasan -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">Guru Hadir</div>
-        <div class="stat-value" id="statGuruHadir">-</div>
-        <div class="stat-desc" id="descGuruHadir">Sudah melakukan absensi masuk</div>
-      </div>
-      <div class="stat-card danger">
-        <div class="stat-label">Guru Absen / Alfa</div>
-        <div class="stat-value" id="statGuruAbsen">-</div>
-        <div class="stat-desc" id="descGuruAbsen">Belum hadir / izin / sakit</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Siswa Hadir</div>
-        <div class="stat-value" id="statSiswaHadir">-</div>
-        <div class="stat-desc" id="descSiswaHadir">Total dari seluruh kelas</div>
-      </div>
-      <div class="stat-card danger">
-        <div class="stat-label">Siswa Absen / Alfa</div>
-        <div class="stat-value" id="statSiswaAbsen">-</div>
-        <div class="stat-desc" id="descSiswaAbsen">Belum hadir / izin / sakit</div>
-      </div>
+<main>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="label">Total Guru & Staf</div>
+      <div class="val" id="statTotalGuru">0</div>
     </div>
-
-    <!-- Navigasi Modul -->
-    <div class="quick-nav">
-      <a href="dashboard-kelas.html" class="nav-tile">🏫 Kelola Kelas & Tahun Ajaran</a>
-      <a href="dashboard-user.html" class="nav-tile">👤 Manajemen User & Face ID</a>
-      <a href="dashboard-guru.html" class="nav-tile">📋 Input Absensi Kelas</a>
-      <a href="dashboard-export.html" class="nav-tile">📊 Rekap & Export Laporan</a>
-      <a href="dashboard-editkbm.html" class="nav-tile">📅 Kalender Akademik & KBM</a>
+    <div class="stat-card">
+      <div class="label">Guru Hadir / Masuk</div>
+      <div class="val" style="color: var(--success);" id="statGuruHadir">0</div>
     </div>
-
-    <!-- Panel Absensi Guru & Staf -->
-    <div class="panel-card">
-      <div class="panel-title">📝 Pencatatan & Perubahan Absensi Guru & Staf</div>
-      <div class="panel-desc">Kelola data absensi guru secara langsung dari dashboard Kepala Sekolah.</div>
-
-      <div class="filter-row">
-        <div class="filter-group">
-          <label for="filterTanggal">Pilih Tanggal:</label>
-          <input type="date" id="filterTanggal" class="date-input">
-        </div>
-        <button type="button" class="btn-primary" onclick="muatDataDashboard()">🔍 Tampilkan Guru</button>
-      </div>
-
-      <div class="legend-box">
-        <strong>Info Dropdown:</strong>
-        <span><span class="badge b-h">Masuk</span> Hadir / Masuk</span>
-        <span><span class="badge b-s">Sakit</span> Sakit</span>
-        <span><span class="badge b-i">Izin</span> Izin</span>
-        <span><span class="badge b-a">Alpha</span> Alpha (Tanpa Keterangan)</span>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 55px;">No</th>
-              <th style="width: 120px;">ID Guru</th>
-              <th>Nama Lengkap</th>
-              <th style="width: 160px;">Jabatan</th>
-              <th style="width: 170px;">Status</th>
-            </tr>
-          </thead>
-          <tbody id="tabelGuruBody">
-            <tr>
-              <td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Memuat data guru dan statistik...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="save-bar">
-        <div id="saveStatus" class="status-text"></div>
-        <button type="button" class="btn-primary" id="btnSimpanGuru" onclick="simpanAbsensiGuru()">💾 Simpan Perubahan Absensi Guru</button>
-      </div>
+    <div class="stat-card">
+      <div class="label">Sakit / Izin</div>
+      <div class="val" style="color: var(--warning);" id="statGuruSI">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Alpha / Belum Absen</div>
+      <div class="val" style="color: var(--danger);" id="statGuruAlpha">0</div>
     </div>
   </div>
 
-  <script>
-    const BACKEND_URL = "/api";
+  <div class="card">
+    <div class="card-header">
+      <h2>📝 Pencatatan & Perubahan Absensi Guru & Staf</h2>
+      <p>Kelola data absensi guru secara langsung dari dashboard Kepala Sekolah.</p>
+    </div>
 
-    const token = localStorage.getItem('auth_token');
-    const userNama = localStorage.getItem('user_nama') || 'Kepala Sekolah';
-    if (!token) {
-      window.location.href = 'index.html';
-    }
-    document.getElementById('userNameLabel').textContent = userNama;
+    <div class="filter-row">
+      <div class="form-group">
+        <label for="tglGuru">Pilih Tanggal:</label>
+        <input type="date" id="tglGuru" class="form-control" />
+      </div>
+      <button id="btnTampilGuru" onclick="loadAbsensiGuru()" class="btn btn-primary" style="height: 41px;">
+        🔍 Tampilkan Guru
+      </button>
+    </div>
 
-    function getTodayWIB() {
-      const now = new Date();
-      const wib = new Date(now.getTime() + (7 * 60 * 60 * 1000));
-      return wib.toISOString().split('T')[0];
-    }
-    document.getElementById('filterTanggal').value = getTodayWIB();
+    <div class="legend-box">
+      <strong>Info Dropdown:</strong>
+      <span><span class="badge b-h">Masuk</span> Hadir / Masuk</span>
+      <span><span class="badge b-s">Sakit</span> Sakit</span>
+      <span><span class="badge b-i">Izin</span> Izin</span>
+      <span><span class="badge b-a">Alpha</span> Alpha (Tanpa Keterangan)</span>
+    </div>
 
-    async function callApi(payload) {
-      const res = await fetch(BACKEND_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 55px;">No</th>
+            <th style="width: 110px;">ID Guru</th>
+            <th>Nama Lengkap</th>
+            <th>Jabatan</th>
+            <th style="width: 185px;">Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyGuru">
+          <tr><td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Memuat data guru...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-actions">
+      <button id="btnSimpanGuru" onclick="simpanSemuaAbsensiGuru()" class="btn btn-primary" style="padding: 12px 22px; font-size: 0.92rem;">
+        💾 Simpan Perubahan Absensi Guru
+      </button>
+    </div>
+  </div>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  const API_URL = '/api';
+  let daftarGuru = [];
+
+  function getTodayWIB() {
+    const now = new Date();
+    const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+    const wib = new Date(utc + (3600000 * 7));
+    const y = wib.getFullYear();
+    const m = String(wib.getMonth() + 1).padStart(2, '0');
+    const d = String(wib.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = isErr ? '#dc2626' : '#145338';
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  async function postAPI(payload) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  function normalizeStatus(raw) {
+    const s = String(raw || '').trim().toUpperCase();
+    if (['H', 'HADIR', 'MASUK', 'M'].includes(s)) return 'H';
+    if (['S', 'SAKIT'].includes(s)) return 'S';
+    if (['I', 'IZIN', 'IJIN'].includes(s)) return 'I';
+    if (['A', 'ALPHA', 'ALFA'].includes(s)) return 'A';
+    return 'A';
+  }
+
+  function updateStatCards() {
+    let total = daftarGuru.length;
+    let hadir = 0, si = 0, alpha = 0;
+    document.querySelectorAll('.status-select').forEach(sel => {
+      if (sel.value === 'H') hadir++;
+      else if (sel.value === 'S' || sel.value === 'I') si++;
+      else alpha++;
+    });
+    document.getElementById('statTotalGuru').textContent = total;
+    document.getElementById('statGuruHadir').textContent = hadir;
+    document.getElementById('statGuruSI').textContent = si;
+    document.getElementById('statGuruAlpha').textContent = alpha;
+  }
+
+  function onStatusChange(sel) {
+    sel.className = `status-select st-${sel.value}`;
+    updateStatCards();
+  }
+
+  async function loadAbsensiGuru() {
+    const tgl = document.getElementById('tglGuru').value || getTodayWIB();
+    const tbody = document.getElementById('tbodyGuru');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">Memuat data presensi guru...</td></tr>';
+
+    try {
+      const [usersRes, absenRes] = await Promise.all([
+        postAPI({ action: 'getUsers' }),
+        postAPI({ action: 'getAbsensiHarian', tanggal: tgl, tipe: 'Guru' })
+      ]);
+
+      const allUsers = (usersRes && usersRes.ok && Array.isArray(usersRes.data)) ? usersRes.data : [];
+      daftarGuru = allUsers.filter(u => {
+        const r = String(u.role || '').toLowerCase();
+        return r.includes('guru') || r.includes('kepala') || r.includes('staf') || r.includes('admin');
       });
-      const text = await res.text();
-      return JSON.parse(text);
-    }
 
-    async function muatDataDashboard() {
-      const tgl = document.getElementById('filterTanggal').value || getTodayWIB();
-      const tbody = document.getElementById('tabelGuruBody');
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">Memuat data dari Supabase...</td></tr>';
-
-      try {
-        const resUsers = await callApi({ action: 'getUsers' });
-        const allUsers = (resUsers && resUsers.ok && Array.isArray(resUsers.data)) ? resUsers.data : [];
-        const guruList = allUsers.filter(u => {
-          const r = (u.role || '').toLowerCase();
-          return r.includes('guru') || r.includes('kepala') || r.includes('staf');
+      const statusByKey = {};
+      const logs = (absenRes && absenRes.ok && Array.isArray(absenRes.data)) ? absenRes.data : [];
+      logs.forEach(item => {
+        const st = normalizeStatus(item.status);
+        const keys = [item.id_target, item.id_guru, item.user_code, item.nama];
+        keys.forEach(k => {
+          const clean = String(k || '').trim().toLowerCase();
+          if (clean) statusByKey[clean] = st;
         });
+      });
 
-        const resAbsenGuru = await callApi({ action: 'getAbsensiHarian', tanggal: tgl, tipe: 'Guru' });
-        const absenGuruList = (resAbsenGuru && resAbsenGuru.ok && Array.isArray(resAbsenGuru.data)) ? resAbsenGuru.data : [];
+      if (daftarGuru.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">Belum ada data guru terdaftar.</td></tr>';
+        updateStatCards();
+        return;
+      }
 
-        const resSiswa = await callApi({ action: 'getSiswa' });
-        const totalSiswa = (resSiswa && resSiswa.ok && Array.isArray(resSiswa.data)) ? resSiswa.data.length : 0;
+      tbody.innerHTML = daftarGuru.map((g, idx) => {
+        const idGuru = String(g.id_terkait || g.user_code || g.id || '').trim();
+        const namaGuru = String(g.nama || '').trim();
+        const st =
+          statusByKey[idGuru.toLowerCase()] ||
+          statusByKey[String(g.id || '').trim().toLowerCase()] ||
+          statusByKey[namaGuru.toLowerCase()] ||
+          'A';
 
-        const resAbsenSiswa = await callApi({ action: 'getAbsensiHarian', tanggal: tgl, tipe: 'Siswa' });
-        const absenSiswaList = (resAbsenSiswa && resAbsenSiswa.ok && Array.isArray(resAbsenSiswa.data)) ? resAbsenSiswa.data : [];
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${idGuru}</strong></td>
+            <td>${namaGuru}</td>
+            <td>${g.role || 'Guru'}</td>
+            <td>
+              <select class="status-select st-${st}" data-id="${idGuru}" data-nama="${namaGuru}" onchange="onStatusChange(this)">
+                <option value="H" ${st === 'H' ? 'selected' : ''}>Hadir / Masuk</option>
+                <option value="S" ${st === 'S' ? 'selected' : ''}>Sakit</option>
+                <option value="I" ${st === 'I' ? 'selected' : ''}>Izin</option>
+                <option value="A" ${st === 'A' ? 'selected' : ''}>Alpha</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
 
-        const guruHadir = absenGuruList.filter(a => (a.status || '').toUpperCase() === 'H').length;
-        const guruTidakHadir = Math.max(0, guruList.length - guruHadir);
+      updateStatCards();
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#dc2626; padding:24px;">Gagal memuat data: ${err.message}</td></tr>`;
+    }
+  }
 
-        const siswaHadir = absenSiswaList.filter(a => (a.status || '').toUpperCase() === 'H').length;
-        const siswaTidakHadir = Math.max(0, totalSiswa - siswaHadir);
+  async function simpanSemuaAbsensiGuru() {
+    const tgl = document.getElementById('tglGuru').value || getTodayWIB();
+    const selects = document.querySelectorAll('.status-select');
+    if (selects.length === 0) return;
 
-        document.getElementById('statGuruHadir').textContent = guruHadir;
-        document.getElementById('descGuruHadir').textContent = `Dari total ${guruList.length} guru/staf`;
-        document.getElementById('statGuruAbsen').textContent = guruTidakHadir;
-        document.getElementById('descGuruAbsen').textContent = `Belum absen / izin / sakit`;
+    const btn = document.getElementById('btnSimpanGuru');
+    btn.disabled = true;
+    btn.textContent = '⏳ Menyimpan...';
 
-        document.getElementById('statSiswaHadir').textContent = siswaHadir;
-        document.getElementById('descSiswaHadir').textContent = `Dari total ${totalSiswa} siswa terdaftar`;
-        document.getElementById('statSiswaAbsen').textContent = siswaTidakHadir;
-        document.getElementById('descSiswaAbsen').textContent = `Belum absen / izin / sakit`;
-
-        if (guruList.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:24px;">Belum ada data Guru di tabel binailmu_users.</td></tr>';
-          return;
-        }
-
-        const statusMap = {};
-        absenGuruList.forEach(item => {
-          statusMap[String(item.id_target).toLowerCase()] = (item.status || 'H').toUpperCase();
+    try {
+      for (const sel of selects) {
+        await postAPI({
+          action: 'catatAbsensi',
+          tanggal: tgl,
+          tipe: 'Guru',
+          id_target: sel.dataset.id,
+          nama: sel.dataset.nama,
+          status: sel.value,
+          keterangan: 'Input Kepala Sekolah'
         });
-
-        tbody.innerHTML = guruList.map((g, idx) => {
-          const idGuru = g.user_code || g.id_terkait || String(g.id);
-          const currentStatus = statusMap[String(idGuru).toLowerCase()] || statusMap[String(g.id).toLowerCase()] || 'A';
-          return `
-            <tr>
-              <td>${idx + 1}</td>
-              <td><strong>${idGuru}</strong></td>
-              <td>${g.nama || '-'}</td>
-              <td>${g.role || 'Guru'}</td>
-              <td>
-                <select class="status-select" data-id="${idGuru}" data-nama="${g.nama || ''}">
-                  <option value="H" ${currentStatus === 'H' ? 'selected' : ''}>Hadir / Masuk</option>
-                  <option value="S" ${currentStatus === 'S' ? 'selected' : ''}>Sakit</option>
-                  <option value="I" ${currentStatus === 'I' ? 'selected' : ''}>Izin</option>
-                  <option value="A" ${currentStatus === 'A' ? 'selected' : ''}>Alpha</option>
-                </select>
-              </td>
-            </tr>
-          `;
-        }).join('');
-
-      } catch (err) {
-        document.getElementById('statGuruHadir').textContent = '!';
-        document.getElementById('statGuruAbsen').textContent = '!';
-        document.getElementById('statSiswaHadir').textContent = '!';
-        document.getElementById('statSiswaAbsen').textContent = '!';
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#dc3545; padding:24px;">❌ Gagal memuat data: ${err.message}</td></tr>`;
       }
+      showToast('Semua perubahan absensi guru berhasil disimpan!');
+      await loadAbsensiGuru();
+    } catch (err) {
+      showToast('Gagal menyimpan: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 Simpan Perubahan Absensi Guru';
     }
+  }
 
-    async function simpanAbsensiGuru() {
-      const tgl = document.getElementById('filterTanggal').value || getTodayWIB();
-      const selects = document.querySelectorAll('.status-select');
-      const statusEl = document.getElementById('saveStatus');
-      const btn = document.getElementById('btnSimpanGuru');
+  function logout() {
+    localStorage.clear();
+    sessionStorage.clear();
+    window.location.href = 'index.html';
+  }
 
-      if (selects.length === 0) return;
+  window.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('tglGuru').value = getTodayWIB();
 
-      btn.disabled = true;
-      statusEl.style.color = '#0f5132';
-      statusEl.textContent = 'Menyimpan perubahan absensi guru...';
+    const namaUser = localStorage.getItem('user_nama') || localStorage.getItem('nama') || 'Kepala Sekolah';
+    const roleUser = localStorage.getItem('user_role') || localStorage.getItem('role') || 'Kepala Sekolah';
+    document.getElementById('userSubtitle').textContent = `${namaUser} (${roleUser})`;
 
-      try {
-        for (const sel of selects) {
-          const res = await callApi({
-            action: 'catatAbsensi',
-            tanggal: tgl,
-            tipe: 'Guru',
-            id_target: sel.dataset.id,
-            nama: sel.dataset.nama,
-            status: sel.value,
-            keterangan: 'Input Kepala Sekolah'
-          });
-          if (!res || !res.ok) {
-            throw new Error((res && res.message) ? res.message : 'Gagal menyimpan data ke database.');
-          }
+    try {
+      const p = await postAPI({ action: 'getPengaturan' });
+      if (p && p.ok && p.data) {
+        if (p.data.nama_sekolah) {
+          document.getElementById('schoolTitle').textContent = `Dashboard Kepsek - ${p.data.nama_sekolah}`;
         }
-        statusEl.style.color = '#198754';
-        statusEl.textContent = '✅ Seluruh perubahan absensi guru berhasil disimpan!';
-        await muatDataDashboard();
-      } catch (err) {
-        statusEl.style.color = '#dc3545';
-        statusEl.textContent = '❌ Gagal menyimpan: ' + err.message;
-      } finally {
-        btn.disabled = false;
+        if (p.data.logo_sekolah) {
+          document.getElementById('schoolLogo').src = p.data.logo_sekolah;
+        }
       }
-    }
+    } catch (_) {}
 
-    function bukaPengaturan() {
-      window.location.href = 'dashboard-user.html';
-    }
-
-    function logout() {
-      localStorage.clear();
-      window.location.href = 'index.html';
-    }
-
-    window.onload = muatDataDashboard;
-  </script>
+    await loadAbsensiGuru();
+  });
+</script>
 </body>
 </html>
