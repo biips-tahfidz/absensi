@@ -82,8 +82,20 @@ def extract_date_only(raw_tgl: Any) -> str:
     return s
 
 
+def normalize_status_code(raw_status: Any) -> str:
+    s = str(raw_status or "").strip().upper()
+    if s in ("H", "HADIR", "MASUK", "M", "PRESENT"):
+        return "H"
+    if s in ("S", "SAKIT"):
+        return "S"
+    if s in ("I", "IZIN", "IJIN"):
+        return "I"
+    if s in ("A", "ALPHA", "ALFA", "TANPA KETERANGAN"):
+        return "A"
+    return "H" if s else "A"
+
+
 def get_tahun_ajaran_terakhir() -> str:
-    """Mengambil tahun ajaran terakhir yang dibuat sebagai default sistem."""
     try:
         res = supabase.table(TBL_TAHUN_AJARAN).select("*").order("id", desc=True).limit(1).execute()
         if res.data and res.data[0].get("tahun_ajaran"):
@@ -121,7 +133,6 @@ def detect_table_schema(table_name: str, is_guru: bool):
 
 
 def cari_info_kelas(nama_kelas: str, tahun_ajaran_default: str) -> Dict[str, str]:
-    """Mencari idkelas dan tahun_ajaran berdasarkan nama kelas."""
     k_clean = str(nama_kelas or "").strip()
     if not k_clean:
         return {"idkelas": "", "kelas": "", "tahun_ajaran": tahun_ajaran_default}
@@ -145,7 +156,6 @@ def cari_info_kelas(nama_kelas: str, tahun_ajaran_default: str) -> Dict[str, str
 
 
 def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
-    """Menggabungkan daftar siswa utama dari public.binailmu_siswa dan tabel pendukung."""
     semua: List[Dict[str, Any]] = []
     seen_keys = set()
     ta_default = get_tahun_ajaran_terakhir()
@@ -697,7 +707,7 @@ async def api_handler(request: Request):
                     continue
                 if kelas_low and str(r.get("kelas") or "").strip().lower() != kelas_low:
                     continue
-                st_val = str(r.get("status") or "H").strip().upper()
+                st_val = normalize_status_code(r.get("status"))
                 for cand in (r.get("id_target"), r.get("id_siswa"), r.get("user_code"), r.get("nama")):
                     c_str = str(cand or "").strip().lower()
                     if c_str:
@@ -755,7 +765,7 @@ async def api_handler(request: Request):
             tgl = extract_date_only(payload.get("tanggal") or today_str())
             jam = str(payload.get("jam") or time_str()).strip()
             tipe = str(payload.get("tipe") or "Siswa").strip()
-            status = str(payload.get("status") or "H").strip()
+            status = normalize_status_code(payload.get("status") or "H")
             target_id = str(
                 payload.get("id_target") or payload.get("id_siswa") or payload.get("id_guru") or payload.get("id") or ""
             ).strip()
@@ -792,7 +802,7 @@ async def api_handler(request: Request):
                     str(r.get("id_siswa") or "").strip().lower(),
                     str(r.get("user_code") or "").strip().lower(),
                 ]
-                if target_id and target_id.lower() in cands:
+                if (target_id and target_id.lower() in cands) or (nama and str(r.get("nama") or "").strip().lower() == nama.lower()):
                     matched_row_id = r.get("id")
                     break
 
@@ -804,7 +814,6 @@ async def api_handler(request: Request):
                 "status": status,
                 "keterangan": keterangan,
             }
-            # Isi juga kolom ID alternatif jika ada di skema tabel agar sinkron penuh
             if "id_target" in cols:
                 row["id_target"] = target_id
             if is_guru and "id_guru" in cols:
@@ -856,7 +865,7 @@ async def api_handler(request: Request):
                     jam_col: jam,
                     id_col: target_id,
                     "nama": item.get("nama", ""),
-                    "status": item.get("status", "H"),
+                    "status": normalize_status_code(item.get("status", "H")),
                     "keterangan": item.get("keterangan", "Input Guru"),
                 }
                 if "id_target" in cols:
@@ -891,6 +900,16 @@ async def api_handler(request: Request):
             absen_table = TBL_ABSENSI_GURU if tipe.lower() == "guru" else TBL_ABSENSI_SISWA
             res = supabase.table(absen_table).select("*").execute()
 
+            # Petakan nama guru/siswa ke kode ID agar pencocokan selalu tembus meski kolom ID kosong
+            nama_to_code: Dict[str, str] = {}
+            if tipe.lower() == "guru":
+                u_rows = supabase.table(TBL_USERS).select("*").execute().data or []
+                for u in u_rows:
+                    u_nama = str(u.get("nama") or "").strip().lower()
+                    u_code = str(u.get("id_terkait") or u.get("user_code") or "").strip()
+                    if u_nama and u_code:
+                        nama_to_code[u_nama] = u_code
+
             normalized = []
             for r in (res.data or []):
                 if extract_date_only(r.get("tanggal")) != tgl:
@@ -899,12 +918,18 @@ async def api_handler(request: Request):
                     if str(r.get("kelas") or "").strip().lower() != kelas:
                         continue
                 item = dict(r)
+                item["status"] = normalize_status_code(r.get("status"))
+
                 best_id = ""
-                for cand in (r.get("id_target"), r.get("id_guru"), r.get("id_siswa"), r.get("user_code"), r.get("id")):
+                for cand in (r.get("id_target"), r.get("id_guru"), r.get("id_siswa"), r.get("user_code")):
                     val = str(cand or "").strip()
                     if val:
                         best_id = val
                         break
+                if not best_id:
+                    r_nama = str(r.get("nama") or "").strip().lower()
+                    best_id = nama_to_code.get(r_nama, "")
+
                 item["id_target"] = best_id
                 item["id_guru"] = best_id
                 item["id_siswa"] = best_id
@@ -989,7 +1014,7 @@ async def api_handler(request: Request):
                     }
                     for t in tanggal_list:
                         grouped[key][t] = "-"
-                grouped[key][r["tanggal"]] = r.get("status", "H")
+                grouped[key][r["tanggal"]] = normalize_status_code(r.get("status", "H"))
 
             return {"ok": True, "data": list(grouped.values())}
 
