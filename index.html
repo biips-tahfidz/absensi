@@ -354,35 +354,61 @@
         <button type="button" class="btn-secondary" id="btnStartQr" onclick="toggleQrScanner()">📷 Aktifkan Kamera QR</button>
       </div>
       <div class="manual-divider">— atau masukkan ID Kartu secara manual —</div>
-      <form onsubmit="handleManualQrSubmit(event)">
+      <form autocomplete="off" onsubmit="handleManualQrSubmit(event)">
         <div class="form-group">
-          <input type="text" id="manualQrId" class="form-control" placeholder="Ketik ID Siswa / ID Guru (Contoh: S001)" required>
+          <input type="text" id="manualQrId" name="qr_id_manual" autocomplete="off" class="form-control" placeholder="Ketik ID Siswa / ID Guru (Contoh: S001)" required>
         </div>
         <button type="submit" class="btn-submit" id="btnManualQr">Catat Kehadiran ID</button>
       </form>
       <div id="qrStatusMsg" class="status-msg status-info">Arahkan kartu QR ke kamera untuk presensi.</div>
     </div>
 
-    <!-- TAB 3: PIN LOGIN -->
+    <!-- TAB 3: PIN LOGIN (ANTI-AUTOFILL KEAMANAN KIOS) -->
     <div id="tabPin" class="tab-content">
-      <form id="loginForm" onsubmit="handlePinLogin(event)">
+      <form id="loginForm" autocomplete="off" onsubmit="handlePinLogin(event)">
+        <!-- Input umpan tersembunyi untuk memblokir password manager browser -->
+        <input type="text" name="prevent_autofill_user" style="display:none" tabindex="-1" autocomplete="off">
+        <input type="password" name="prevent_autofill_pass" style="display:none" tabindex="-1" autocomplete="off">
+
         <div class="form-group">
           <label for="loginRole">Hak Akses / Jabatan</label>
-          <select id="loginRole" class="form-control">
-            <option value="Kepala Sekolah">Kepala Sekolah</option>
+          <select id="loginRole" class="form-control" autocomplete="off">
+            <option value="">-- Pilih Hak Akses --</option>
             <option value="Guru">Guru / Staf Pengajar</option>
+            <option value="Kepala Sekolah">Kepala Sekolah</option>
             <option value="Orang Tua">Orang Tua Murid</option>
           </select>
         </div>
 
         <div class="form-group">
           <label for="loginEmail">Email Pengguna</label>
-          <input type="text" id="loginEmail" class="form-control" placeholder="contoh@gmail.com" required>
+          <input
+            type="text"
+            id="loginEmail"
+            name="kiosk_login_email"
+            class="form-control"
+            autocomplete="off"
+            readonly
+            onfocus="this.removeAttribute('readonly');"
+            placeholder="Masukkan email pengguna"
+            required
+          >
         </div>
 
         <div class="form-group">
           <label for="loginPin">Nomor PIN yang sudah diberikan</label>
-          <input type="password" id="loginPin" class="form-control" placeholder="••••••" required>
+          <input
+            type="password"
+            id="loginPin"
+            name="kiosk_login_pin"
+            inputmode="numeric"
+            class="form-control"
+            autocomplete="new-password"
+            readonly
+            onfocus="this.removeAttribute('readonly');"
+            placeholder="••••••"
+            required
+          >
         </div>
 
         <button type="submit" class="btn-submit" id="btnLoginSubmit">Masuk ke Dashboard</button>
@@ -394,7 +420,6 @@
   <div class="footer-note" id="footerSchoolInfo">Sistem E-Absensi Digital Terpadu</div>
 
   <script>
-    // Endpoint relatif: otomatis mengikuti domain Vercel aktif tanpa masalah beda domain
     const BACKEND_URL = "/api";
 
     let activeShift = "";
@@ -409,7 +434,23 @@
     let lastQrCode = "";
     let lastQrTime = 0;
 
-    // Helper fetch JSON dengan timeout 15 detik agar tidak macet selamanya
+    function bersihkanFormLogin() {
+      const roleEl = document.getElementById('loginRole');
+      const emailEl = document.getElementById('loginEmail');
+      const pinEl = document.getElementById('loginPin');
+      const statusEl = document.getElementById('loginStatusMsg');
+      if (roleEl) roleEl.value = '';
+      if (emailEl) {
+        emailEl.value = '';
+        emailEl.setAttribute('readonly', 'readonly');
+      }
+      if (pinEl) {
+        pinEl.value = '';
+        pinEl.setAttribute('readonly', 'readonly');
+      }
+      if (statusEl) statusEl.textContent = '';
+    }
+
     async function callApi(payload) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -442,9 +483,9 @@
     // 1. NAVIGASI TAB & MODE SHIFT
     // ==========================================
     function switchTab(tabName) {
-      // Hentikan kamera aktif saat berpindah tab
       stopFaceScanner();
       stopQrScanner();
+      bersihkanFormLogin();
 
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -458,6 +499,7 @@
       } else {
         document.getElementById('tabBtnPin').classList.add('active');
         document.getElementById('tabPin').classList.add('active');
+        setTimeout(bersihkanFormLogin, 100);
       }
     }
 
@@ -490,6 +532,12 @@
       const statusEl = document.getElementById('loginStatusMsg');
       const btn = document.getElementById('btnLoginSubmit');
 
+      if (!roleDipilih) {
+        statusEl.className = 'status-msg status-error';
+        statusEl.textContent = 'Mohon pilih Hak Akses / Jabatan terlebih dahulu.';
+        return;
+      }
+
       if (!email || !pin) {
         statusEl.className = 'status-msg status-error';
         statusEl.textContent = 'Mohon isi email dan nomor PIN.';
@@ -517,7 +565,6 @@
           return;
         }
 
-        // Simpan sesi login ke localStorage
         const serverRole = res.role || roleDipilih;
         localStorage.setItem('auth_token', res.token || 'session_' + Date.now());
         localStorage.setItem('user_id', res.id || '');
@@ -525,6 +572,9 @@
         localStorage.setItem('user_email', res.email || email);
         localStorage.setItem('user_role', serverRole);
         localStorage.setItem('id_terkait', res.id_terkait || '');
+
+        // Kosongkan input sebelum berpindah halaman agar tidak tersimpan di riwayat form
+        bersihkanFormLogin();
 
         statusEl.className = 'status-msg status-success';
         statusEl.textContent = `Berhasil masuk sebagai ${res.nama || serverRole}. Mengalihkan...`;
@@ -627,7 +677,7 @@
 
             if (detection) {
               let bestMatch = null;
-              let minDistance = 0.52; // Ambang kemiripan wajah
+              let minDistance = 0.52;
 
               for (const person of faceDescriptorsCache) {
                 const dist = faceapi.euclideanDistance(detection.descriptor, person.descriptor);
@@ -797,12 +847,13 @@
             document.getElementById('appLogo').src = res.data.logo_sekolah;
           }
         }
-      } catch (e) {
-        // Gunakan fallback lokal jika jaringan lambat
-      }
+      } catch (e) {}
     }
 
+    window.addEventListener('pageshow', bersihkanFormLogin);
     window.onload = function() {
+      bersihkanFormLogin();
+      setTimeout(bersihkanFormLogin, 250);
       muatPengaturanAwal();
     };
   </script>
