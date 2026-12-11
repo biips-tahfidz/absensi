@@ -79,19 +79,8 @@ def extract_date_only(raw_tgl: Any) -> str:
     s = str(raw_tgl or "").strip()
     if not s:
         return ""
-    # Jika ISO timestamp dengan timezone (misal 2026-12-11T02:12:53+00:00), konversi ke WIB
-    if "T" in s and len(s) >= 19:
-        try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt.astimezone(WIB).strftime("%Y-%m-%d")
-        except Exception:
-            pass
-    # Format YYYY-MM-DD
     if len(s) >= 10 and s[4] == "-" and s[7] == "-":
         return s[:10]
-    # Format DD/MM/YYYY atau DD-MM-YYYY
     m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
     if m:
         return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
@@ -133,7 +122,7 @@ def get_tahun_ajaran_terakhir() -> str:
 
 def get_table_columns(table_name: str) -> set:
     try:
-        sample = supabase.table(table_name).select("*").limit(1).execute()
+        sample = supabase.table(table_name).select("*").order("id", desc=True).limit(1).execute()
         if sample.data:
             return set(sample.data[0].keys())
     except Exception:
@@ -187,7 +176,7 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
     ta_default = get_tahun_ajaran_terakhir()
 
     try:
-        res = supabase.table(TBL_SISWA).select("*").order("nama").execute()
+        res = supabase.table(TBL_SISWA).select("*").order("nama").limit(5000).execute()
         for r in (res.data or []):
             r_low = {str(k).strip().lower(): v for k, v in r.items()}
             sid = str(
@@ -219,7 +208,7 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
         pass
 
     try:
-        u_res = supabase.table(TBL_USERS).select("*").execute()
+        u_res = supabase.table(TBL_USERS).select("*").limit(5000).execute()
         for u in (u_res.data or []):
             u_low = {str(k).strip().lower(): v for k, v in u.items()}
             role_str = str(u_low.get("role") or "").strip().lower()
@@ -245,7 +234,7 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
         pass
 
     try:
-        a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
+        a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").order("id", desc=True).limit(5000).execute()
         for a in (a_res.data or []):
             a_low = {str(k).strip().lower(): v for k, v in a.items()}
             sid = str(
@@ -502,7 +491,7 @@ async def api_handler(request: Request):
                 return {"ok": False, "message": "Nama kelas tidak valid."}
 
             siswa_cols = get_table_columns(TBL_SISWA)
-            all_siswa_db = supabase.table(TBL_SISWA).select("*").execute().data or []
+            all_siswa_db = supabase.table(TBL_SISWA).select("*").limit(5000).execute().data or []
             selected_set = {x.lower() for x in siswa_ids}
 
             for s in all_siswa_db:
@@ -557,7 +546,7 @@ async def api_handler(request: Request):
             identifier = str(payload.get("email") or payload.get("username") or "").strip().lower()
             pin = str(payload.get("pin") or payload.get("password") or "").strip()
 
-            res = supabase.table(TBL_USERS).select("*").execute()
+            res = supabase.table(TBL_USERS).select("*").limit(5000).execute()
             users = res.data or []
 
             if len(users) == 0:
@@ -605,7 +594,7 @@ async def api_handler(request: Request):
             }
 
         elif action in ("getFaceDescriptors", "getFaces", "getAllFaceDescriptors"):
-            res = supabase.table(TBL_USERS).select("*").execute()
+            res = supabase.table(TBL_USERS).select("*").limit(5000).execute()
             list_faces = []
             for u in (res.data or []):
                 desc = u.get("face_descriptor") or u.get("faceDescriptor")
@@ -634,7 +623,7 @@ async def api_handler(request: Request):
         # E. MANAJEMEN PENGGUNA & FACE ID
         # --------------------------------------------------
         elif action == "getUsers":
-            res = supabase.table(TBL_USERS).select("*").order("nama").execute()
+            res = supabase.table(TBL_USERS).select("*").order("nama").limit(5000).execute()
             users = []
             for u in (res.data or []):
                 desc = u.get("face_descriptor") or u.get("faceDescriptor")
@@ -726,7 +715,7 @@ async def api_handler(request: Request):
                 siswa_kelas = semua
             siswa_kelas.sort(key=lambda x: (x["id"].lower(), x["nama"].lower()))
 
-            res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
+            res = supabase.table(TBL_ABSENSI_SISWA).select("*").order("id", desc=True).limit(5000).execute()
             status_map: Dict[str, str] = {}
             for r in (res.data or []):
                 if get_row_date_wib(r) != tgl:
@@ -736,7 +725,7 @@ async def api_handler(request: Request):
                 st_val = normalize_status_code(r.get("status"))
                 for cand in (r.get("id_target"), r.get("id_siswa"), r.get("user_code"), r.get("nama")):
                     c_str = str(cand or "").strip().lower()
-                    if c_str:
+                    if c_str and c_str not in status_map:
                         status_map[c_str] = st_val
 
             hasil = []
@@ -804,7 +793,7 @@ async def api_handler(request: Request):
             absen_table = TBL_ABSENSI_GURU if is_guru else TBL_ABSENSI_SISWA
 
             if not nama and target_id:
-                u_lookup = supabase.table(TBL_USERS).select("*").execute().data or []
+                u_lookup = supabase.table(TBL_USERS).select("*").limit(5000).execute().data or []
                 for u in u_lookup:
                     if target_id.lower() in (
                         str(u.get("id") or "").lower(),
@@ -817,7 +806,7 @@ async def api_handler(request: Request):
             cols, id_col, jam_col = detect_table_schema(absen_table, is_guru)
             info_kls = cari_info_kelas(kelas, ta_default) if not is_guru else {"idkelas": "", "tahun_ajaran": ta_default}
 
-            all_rows = supabase.table(absen_table).select("*").execute().data or []
+            all_rows = supabase.table(absen_table).select("*").order("id", desc=True).limit(2000).execute().data or []
             matched_row_id = None
             for r in all_rows:
                 if get_row_date_wib(r) != tgl:
@@ -872,7 +861,7 @@ async def api_handler(request: Request):
             items: List[Dict[str, Any]] = payload.get("data") or payload.get("absensi") or payload.get("siswa") or []
             cols, id_col, jam_col = detect_table_schema(TBL_ABSENSI_SISWA, False)
 
-            existing_all = supabase.table(TBL_ABSENSI_SISWA).select("*").execute().data or []
+            existing_all = supabase.table(TBL_ABSENSI_SISWA).select("*").order("id", desc=True).limit(2000).execute().data or []
 
             for item in items:
                 target_id = str(item.get("id") or item.get("id_target") or item.get("id_siswa") or "").strip()
@@ -918,17 +907,17 @@ async def api_handler(request: Request):
         # --------------------------------------------------
         # H. REKAPAN & DASHBOARD (ORANG TUA, GURU, KEPSEK)
         # --------------------------------------------------
-        elif action == "getAbsensiHarian":
+        elif action in ("getAbsensiHarian", "getAbsensiGuru", "getAbsensiGuruPerHari"):
             tgl = extract_date_only(payload.get("tanggal") or today_str())
-            tipe = str(payload.get("tipe") or "Siswa").strip()
+            tipe = "Guru" if action in ("getAbsensiGuru", "getAbsensiGuruPerHari") else str(payload.get("tipe") or "Siswa").strip()
             kelas = str(payload.get("kelas") or "").strip().lower()
 
             absen_table = TBL_ABSENSI_GURU if tipe.lower() == "guru" else TBL_ABSENSI_SISWA
-            res = supabase.table(absen_table).select("*").execute()
+            res = supabase.table(absen_table).select("*").order("id", desc=True).limit(5000).execute()
 
             nama_to_code: Dict[str, str] = {}
             if tipe.lower() == "guru":
-                u_rows = supabase.table(TBL_USERS).select("*").execute().data or []
+                u_rows = supabase.table(TBL_USERS).select("*").limit(5000).execute().data or []
                 for u in u_rows:
                     u_nama = str(u.get("nama") or "").strip().lower()
                     u_code = str(u.get("id_terkait") or u.get("user_code") or "").strip()
@@ -944,6 +933,7 @@ async def api_handler(request: Request):
                     if str(r.get("kelas") or "").strip().lower() != kelas:
                         continue
                 item = dict(r)
+                item["tanggal"] = row_tgl
                 item["status"] = normalize_status_code(r.get("status"))
 
                 best_id = ""
@@ -1015,7 +1005,7 @@ async def api_handler(request: Request):
             is_guru = tipe.lower() == "guru"
             absen_table = TBL_ABSENSI_GURU if is_guru else TBL_ABSENSI_SISWA
 
-            q = supabase.table(absen_table).select("*").order("tanggal")
+            q = supabase.table(absen_table).select("*").order("id", desc=True).limit(5000)
             if tgl_mulai:
                 q = q.gte("tanggal", tgl_mulai)
             if tgl_selesai:
@@ -1027,11 +1017,12 @@ async def api_handler(request: Request):
             if not logs:
                 return {"ok": True, "data": []}
 
-            tanggal_list = sorted({r["tanggal"] for r in logs if r.get("tanggal")})
+            tanggal_list = sorted({extract_date_only(r["tanggal"]) for r in logs if r.get("tanggal")})
             grouped: Dict[str, Dict[str, Any]] = {}
             for r in logs:
                 raw_id = r.get("id_target") or r.get("id_guru") or r.get("id_siswa") or r.get("user_code") or r.get("nama") or ""
                 key = str(raw_id)
+                t_key = extract_date_only(r.get("tanggal"))
                 if key not in grouped:
                     grouped[key] = {
                         "ID": str(raw_id) if raw_id else "-",
@@ -1040,7 +1031,8 @@ async def api_handler(request: Request):
                     }
                     for t in tanggal_list:
                         grouped[key][t] = "-"
-                grouped[key][r["tanggal"]] = normalize_status_code(r.get("status", "H"))
+                if t_key:
+                    grouped[key][t_key] = normalize_status_code(r.get("status", "H"))
 
             return {"ok": True, "data": list(grouped.values())}
 
