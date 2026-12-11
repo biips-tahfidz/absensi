@@ -77,9 +77,35 @@ def safe_select(primary_table: str, fallback_table: str):
 
 def extract_date_only(raw_tgl: Any) -> str:
     s = str(raw_tgl or "").strip()
-    if len(s) >= 10:
+    if not s:
+        return ""
+    # Jika ISO timestamp dengan timezone (misal 2026-12-11T02:12:53+00:00), konversi ke WIB
+    if "T" in s and len(s) >= 19:
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(WIB).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    # Format YYYY-MM-DD
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
         return s[:10]
-    return s
+    # Format DD/MM/YYYY atau DD-MM-YYYY
+    m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    return s[:10]
+
+
+def get_row_date_wib(row: Dict[str, Any]) -> str:
+    for col in ("tanggal", "tgl", "date", "created_at", "waktu"):
+        val = row.get(col)
+        if val:
+            d = extract_date_only(val)
+            if d:
+                return d
+    return ""
 
 
 def normalize_status_code(raw_status: Any) -> str:
@@ -703,7 +729,7 @@ async def api_handler(request: Request):
             res = supabase.table(TBL_ABSENSI_SISWA).select("*").execute()
             status_map: Dict[str, str] = {}
             for r in (res.data or []):
-                if extract_date_only(r.get("tanggal")) != tgl:
+                if get_row_date_wib(r) != tgl:
                     continue
                 if kelas_low and str(r.get("kelas") or "").strip().lower() != kelas_low:
                     continue
@@ -794,7 +820,7 @@ async def api_handler(request: Request):
             all_rows = supabase.table(absen_table).select("*").execute().data or []
             matched_row_id = None
             for r in all_rows:
-                if extract_date_only(r.get("tanggal")) != tgl:
+                if get_row_date_wib(r) != tgl:
                     continue
                 cands = [
                     str(r.get("id_target") or "").strip().lower(),
@@ -856,7 +882,7 @@ async def api_handler(request: Request):
                 matched_row_id = None
                 for r in existing_all:
                     r_id = str(r.get(id_col) or r.get("id_target") or r.get("id_siswa") or "").strip()
-                    if r_id.lower() == target_id.lower() and extract_date_only(r.get("tanggal")) == tgl:
+                    if r_id.lower() == target_id.lower() and get_row_date_wib(r) == tgl:
                         matched_row_id = r.get("id")
                         break
 
@@ -900,7 +926,6 @@ async def api_handler(request: Request):
             absen_table = TBL_ABSENSI_GURU if tipe.lower() == "guru" else TBL_ABSENSI_SISWA
             res = supabase.table(absen_table).select("*").execute()
 
-            # Petakan nama guru/siswa ke kode ID agar pencocokan selalu tembus meski kolom ID kosong
             nama_to_code: Dict[str, str] = {}
             if tipe.lower() == "guru":
                 u_rows = supabase.table(TBL_USERS).select("*").execute().data or []
@@ -912,7 +937,8 @@ async def api_handler(request: Request):
 
             normalized = []
             for r in (res.data or []):
-                if extract_date_only(r.get("tanggal")) != tgl:
+                row_tgl = get_row_date_wib(r)
+                if row_tgl != tgl:
                     continue
                 if tipe.lower() != "guru" and kelas:
                     if str(r.get("kelas") or "").strip().lower() != kelas:
