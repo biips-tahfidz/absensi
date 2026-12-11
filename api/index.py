@@ -327,7 +327,6 @@ async def api_handler(request: Request):
             if not ta:
                 return {"ok": False, "message": "Nama Tahun Ajaran wajib diisi (contoh: 2026/2027)."}
 
-            # Set semua yang lama menjadi non-aktif, lalu masukkan tahun ajaran terbaru sebagai aktif/default
             try:
                 supabase.table(TBL_TAHUN_AJARAN).update({"is_aktif": False}).neq("id", 0).execute()
             except Exception:
@@ -365,7 +364,6 @@ async def api_handler(request: Request):
             kelas_list = kelas_res.data or []
 
             semua_siswa = kumpulkan_semua_siswa()
-            # Pastikan setiap siswa dari binailmu_siswa terwakili
             siswa_by_kelas: Dict[str, List[Dict[str, Any]]] = {}
             for s in semua_siswa:
                 k_name = str(s.get("kelas") or "").strip()
@@ -419,13 +417,11 @@ async def api_handler(request: Request):
             }
 
             if db_id:
-                # Ambil nama kelas lama untuk sinkronisasi ke tabel siswa & absensi
                 old_res = supabase.table(TBL_KELAS).select("*").eq("id", db_id).limit(1).execute()
                 old_kelas = old_res.data[0]["kelas"] if old_res.data else ""
                 supabase.table(TBL_KELAS).update(row_kelas).eq("id", db_id).execute()
 
                 if old_kelas and old_kelas != kelas_baru:
-                    # Sinkronkan perubahan nama kelas ke public.binailmu_siswa
                     siswa_cols = get_table_columns(TBL_SISWA)
                     upd_s: Dict[str, Any] = {"kelas": kelas_baru}
                     if "idkelas" in siswa_cols:
@@ -434,7 +430,6 @@ async def api_handler(request: Request):
                         upd_s["tahun_ajaran"] = tahun_ajaran
                     supabase.table(TBL_SISWA).update(upd_s).eq("kelas", old_kelas).execute()
 
-                    # Sinkronkan perubahan nama kelas ke public.binailmu_absensi_siswa
                     absen_cols = get_table_columns(TBL_ABSENSI_SISWA)
                     upd_a: Dict[str, Any] = {"kelas": kelas_baru}
                     if "idkelas" in absen_cols:
@@ -455,7 +450,6 @@ async def api_handler(request: Request):
 
             supabase.table(TBL_KELAS).delete().eq("id", db_id).execute()
 
-            # Kosongkan penempatan kelas siswa yang sebelumnya ada di kelas ini (data siswa tetap aman)
             if old_kelas:
                 siswa_cols = get_table_columns(TBL_SISWA)
                 upd_s: Dict[str, Any] = {"kelas": ""}
@@ -478,7 +472,6 @@ async def api_handler(request: Request):
             all_siswa_db = supabase.table(TBL_SISWA).select("*").execute().data or []
             selected_set = {x.lower() for x in siswa_ids}
 
-            # 1. Keluarkan siswa dari kelas ini jika tidak lagi dicentang
             for s in all_siswa_db:
                 sid = str(s.get("id_siswa") or s.get("nis") or s.get("id") or "").strip()
                 cur_kelas = str(s.get("kelas") or "").strip()
@@ -488,7 +481,6 @@ async def api_handler(request: Request):
                         upd["idkelas"] = ""
                     supabase.table(TBL_SISWA).update(upd).eq("id", s["id"]).execute()
 
-            # 2. Masukkan / perbarui siswa yang dipilih ke dalam kelas ini di public.binailmu_siswa
             existing_sids = {
                 str(s.get("id_siswa") or s.get("nis") or s.get("id") or "").strip().lower(): s
                 for s in all_siswa_db
@@ -506,7 +498,6 @@ async def api_handler(request: Request):
                         upd["tahun_ajaran"] = tahun_ajaran
                     supabase.table(TBL_SISWA).update(upd).eq("id", db_row["id"]).execute()
                 elif sid_low in semua_kandidat:
-                    # Jika siswa berasal dari tabel riwayat/users dan belum ada di binailmu_siswa, salin ke binailmu_siswa
                     kandidat = semua_kandidat[sid_low]
                     ins: Dict[str, Any] = {
                         "nama": kandidat["nama"],
@@ -580,22 +571,27 @@ async def api_handler(request: Request):
                 "foto": matched.get("foto") or "",
             }
 
-        elif action == "getFaceDescriptors":
-            res = supabase.table(TBL_USERS).select("id, user_code, nama, role, id_terkait, face_descriptor").execute()
+        elif action in ("getFaceDescriptors", "getFaces", "getAllFaceDescriptors"):
+            res = supabase.table(TBL_USERS).select("*").execute()
             list_faces = []
             for u in (res.data or []):
-                desc = u.get("face_descriptor")
+                desc = u.get("face_descriptor") or u.get("faceDescriptor")
                 if desc:
                     try:
                         parsed = json.loads(desc) if isinstance(desc, str) else desc
                         if isinstance(parsed, list) and len(parsed) > 0:
+                            target_code = str(
+                                u.get("id_terkait") or u.get("user_code") or u.get("id") or ""
+                            ).strip()
                             list_faces.append({
                                 "id": u.get("id"),
-                                "user_code": u.get("user_code", ""),
-                                "nama": u.get("nama"),
-                                "role": u.get("role"),
-                                "id_terkait": u.get("id_terkait") or u.get("user_code") or str(u.get("id")),
+                                "user_code": target_code,
+                                "nama": u.get("nama") or "",
+                                "role": u.get("role") or "Guru",
+                                "id_terkait": target_code,
                                 "descriptor": parsed,
+                                "faceDescriptor": parsed,
+                                "face_descriptor": parsed,
                             })
                     except Exception:
                         pass
@@ -608,11 +604,11 @@ async def api_handler(request: Request):
             res = supabase.table(TBL_USERS).select("*").order("nama").execute()
             users = []
             for u in (res.data or []):
-                desc = u.get("face_descriptor")
+                desc = u.get("face_descriptor") or u.get("faceDescriptor")
                 has_face = bool(desc and len(str(desc)) > 10)
                 users.append({
                     "id": u.get("id"),
-                    "user_code": u.get("user_code", ""),
+                    "user_code": u.get("user_code") or u.get("id_terkait") or "",
                     "nama": u.get("nama"),
                     "email": u.get("email"),
                     "role": u.get("role"),
@@ -624,18 +620,20 @@ async def api_handler(request: Request):
 
         elif action == "simpanUser":
             uid = str(payload.get("id") or "").strip()
+            user_cols = get_table_columns(TBL_USERS)
             row: Dict[str, Any] = {
                 "nama": str(payload.get("nama") or "").strip(),
                 "email": str(payload.get("email") or "").strip(),
                 "role": str(payload.get("role") or "Guru").strip(),
                 "id_terkait": str(payload.get("id_terkait") or "").strip(),
             }
-            if payload.get("user_code"):
+            if payload.get("user_code") and "user_code" in user_cols:
                 row["user_code"] = str(payload.get("user_code")).strip()
             if payload.get("foto"):
                 row["foto"] = payload.get("foto")
-            if payload.get("faceDescriptor"):
-                row["face_descriptor"] = payload.get("faceDescriptor")
+            face_val = payload.get("faceDescriptor") or payload.get("face_descriptor")
+            if face_val:
+                row["face_descriptor"] = face_val if isinstance(face_val, str) else json.dumps(face_val)
             if payload.get("pin"):
                 row["pin"] = str(payload.get("pin")).strip()
 
@@ -658,7 +656,6 @@ async def api_handler(request: Request):
         # --------------------------------------------------
         elif action == "getDaftarKelas":
             kelas_set = set()
-            # 1. Prioritaskan dari tabel master binailmu_kelas
             try:
                 k_res = supabase.table(TBL_KELAS).select("kelas").execute()
                 for r in (k_res.data or []):
@@ -667,7 +664,6 @@ async def api_handler(request: Request):
             except Exception:
                 pass
 
-            # 2. Gabungkan juga kelas dari siswa yang terdaftar
             semua = kumpulkan_semua_siswa()
             for s in semua:
                 if s.get("kelas"):
@@ -779,7 +775,7 @@ async def api_handler(request: Request):
             absen_table = TBL_ABSENSI_GURU if is_guru else TBL_ABSENSI_SISWA
 
             if not nama and target_id:
-                u_lookup = supabase.table(TBL_USERS).select("nama, role, id_terkait, user_code").execute().data or []
+                u_lookup = supabase.table(TBL_USERS).select("*").execute().data or []
                 for u in u_lookup:
                     if target_id.lower() in (
                         str(u.get("id") or "").lower(),
