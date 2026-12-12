@@ -175,6 +175,13 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
     seen_keys = set()
     ta_default = get_tahun_ajaran_terakhir()
 
+    kelas_res = supabase.table(TBL_KELAS).select("kelas").execute()
+    kelas_valid_map = {
+        str(k.get("kelas") or "").strip().lower(): str(k.get("kelas") or "").strip()
+        for k in (kelas_res.data or [])
+        if str(k.get("kelas") or "").strip()
+    }
+
     try:
         res = supabase.table(TBL_SISWA).select("*").order("nama").limit(5000).execute()
         for r in (res.data or []):
@@ -187,7 +194,8 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
                 or ""
             ).strip()
             nama = str(r_low.get("nama") or r_low.get("nama_siswa") or "").strip()
-            kelas = str(r_low.get("kelas") or "").strip()
+            raw_kelas = str(r_low.get("kelas") or "").strip()
+            kelas = kelas_valid_map.get(raw_kelas.lower(), "") if kelas_valid_map else raw_kelas
             idkelas = str(r_low.get("idkelas") or "").strip()
             ta = str(r_low.get("tahun_ajaran") or ta_default).strip()
             key = (sid or nama).lower()
@@ -215,7 +223,8 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
             if "siswa" in role_str or "murid" in role_str:
                 sid = str(u_low.get("user_code") or u_low.get("id_siswa") or u_low.get("id") or "").strip()
                 nama = str(u_low.get("nama") or "").strip()
-                kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
+                raw_kelas = str(u_low.get("kelas") or u_low.get("id_terkait") or "").strip()
+                kelas = kelas_valid_map.get(raw_kelas.lower(), "") if kelas_valid_map else raw_kelas
                 key = (sid or nama).lower()
                 if nama and key not in seen_keys:
                     seen_keys.add(key)
@@ -230,35 +239,6 @@ def kumpulkan_semua_siswa() -> List[Dict[str, Any]]:
                         "nama_ortu": "",
                         "no_wa": "",
                     })
-    except Exception:
-        pass
-
-    try:
-        a_res = supabase.table(TBL_ABSENSI_SISWA).select("*").order("id", desc=True).limit(5000).execute()
-        for a in (a_res.data or []):
-            a_low = {str(k).strip().lower(): v for k, v in a.items()}
-            sid = str(
-                a_low.get("id_target")
-                or a_low.get("id_siswa")
-                or a_low.get("user_code")
-                or ""
-            ).strip()
-            nama = str(a_low.get("nama") or a_low.get("nama_siswa") or "").strip()
-            kelas = str(a_low.get("kelas") or "").strip()
-            key = (sid or nama).lower()
-            if nama and key not in seen_keys:
-                seen_keys.add(key)
-                semua.append({
-                    "db_id": None,
-                    "id": sid or nama,
-                    "nama": nama,
-                    "kelas": kelas,
-                    "idkelas": str(a_low.get("idkelas") or "").strip(),
-                    "tahun_ajaran": str(a_low.get("tahun_ajaran") or ta_default).strip(),
-                    "nis": sid,
-                    "nama_ortu": "",
-                    "no_wa": "",
-                })
     except Exception:
         pass
 
@@ -677,21 +657,27 @@ async def api_handler(request: Request):
         # F. DATA SISWA, GURU & KELAS (TERINTEGRASI binailmu_kelas)
         # --------------------------------------------------
         elif action == "getDaftarKelas":
-            kelas_set = set()
-            try:
-                k_res = supabase.table(TBL_KELAS).select("kelas").execute()
-                for r in (k_res.data or []):
-                    if r.get("kelas"):
-                        kelas_set.add(str(r["kelas"]).strip())
-            except Exception:
-                pass
+            # Sumber utama & tunggal: tabel resmi binailmu_kelas
+            k_res = supabase.table(TBL_KELAS).select("*").order("id", desc=False).execute()
+            kelas_list: List[str] = []
+            seen_lower = set()
+            for r in (k_res.data or []):
+                k_name = str(r.get("kelas") or "").strip()
+                if k_name and k_name.lower() not in seen_lower:
+                    seen_lower.add(k_name.lower())
+                    kelas_list.append(k_name)
 
-            semua = kumpulkan_semua_siswa()
-            for s in semua:
-                if s.get("kelas"):
-                    kelas_set.add(s["kelas"])
+            # Fallback hanya jika tabel binailmu_kelas benar-benar kosong
+            if not kelas_list:
+                semua = kumpulkan_semua_siswa()
+                for s in semua:
+                    k_name = str(s.get("kelas") or "").strip()
+                    if k_name and k_name.lower() not in seen_lower:
+                        seen_lower.add(k_name.lower())
+                        kelas_list.append(k_name)
+                kelas_list.sort()
 
-            return {"ok": True, "kelas": sorted(kelas_set)}
+            return {"ok": True, "kelas": kelas_list, "data": kelas_list}
 
         elif action == "getSiswa":
             kelas = str(payload.get("kelas") or "").strip().lower()
